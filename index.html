@@ -53,11 +53,11 @@ header{background:var(--navy);color:#fff;padding:16px clamp(16px,3vw,36px);displ
   </div>
   <div class="hact">
     <button class="btn" data-act="theme" id="themeBtn" aria-label="切換淺色／深色">外觀：自動</button>
-    <span class="wide"><button class="btn" data-act="opts">醫師選單</button><button class="btn" data-act="imp">匯入 Excel</button><button class="btn" data-act="handAll">複製全病房摘要</button><button class="btn" data-act="io">備份／還原</button><button class="btn" data-act="reset">重設示範</button></span>
-    <details class="more"><summary class="btn">更多 ▾</summary><div class="menu"><button class="btn" data-act="opts">醫師選單設定</button><button class="btn" data-act="imp">匯入 Excel</button><button class="btn" data-act="handAll">複製全病房摘要</button><button class="btn" data-act="io">備份／還原</button><button class="btn" data-act="reset">重設示範</button></div></details>
+    <span class="wide"><button class="btn pri qx" data-act="dlBk">傳到 iPad</button><button class="btn" data-act="opts">醫師選單</button><button class="btn" data-act="imp">匯入 Excel</button><button class="btn" data-act="handAll">複製全病房摘要</button><button class="btn" data-act="io">備份／還原</button><button class="btn" data-act="reset">重設示範</button></span>
+    <details class="more"><summary class="btn">更多 ▾</summary><div class="menu"><button class="btn qx" data-act="dlBk">傳到 iPad</button><button class="btn" data-act="opts">醫師選單設定</button><button class="btn" data-act="imp">匯入 Excel</button><button class="btn" data-act="handAll">複製全病房摘要</button><button class="btn" data-act="io">備份／還原</button><button class="btn" data-act="reset">重設示範</button></div></details>
   </div>
 </header>
-<div class="banner"><b id="bk"></b> 資料只存在這台裝置的瀏覽器，不會上傳或跨裝置同步。姓名自動只留姓氏、病歷號只留末 4 碼；SBAR 與紀錄等自由文字請避免寫入可識別資訊。內建資料皆為虛構示範。</div>
+<div class="banner"><b id="sv"></b><b id="bk"></b> 資料只存在這台裝置的瀏覽器，不會上傳或跨裝置同步。姓名自動只留姓氏、病歷號只留末 4 碼；SBAR 與紀錄等自由文字請避免寫入可識別資訊。內建資料皆為虛構示範。</div>
 <input type="file" id="xf" accept=".xlsx,.xlsm,.xls" hidden>
 
 <style>
@@ -406,7 +406,17 @@ if(!db.staffMasked){db.patients.forEach(maskP);db.opts=db.opts||{};db.opts.dr=[.
 if(!db.masked){db.patients.forEach(maskP);db.masked=true;try{localStorage.setItem(KEY,JSON.stringify(db))}catch(e){}}
 let ui={sel:null,view:'active',tab:'base',q:'',page:'dash'};
 try{Object.assign(ui,JSON.parse(localStorage.getItem(KEY+'-ui'))||{})}catch(e){}
-const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(db));localStorage.setItem(KEY+'-ui',JSON.stringify(ui))}catch(e){toast('瀏覽器無法儲存，請用「備份」保留資料',false)}};
+const DEVN=(/iPad|iPhone/.test(navigator.userAgent)||(/Macintosh/.test(navigator.userAgent)&&navigator.maxTouchPoints>1))?'iPad':'桌機';
+let snap=new Map(),snapO='';
+const pj=p=>{const u=p.upd;delete p.upd;const s=JSON.stringify(p);if(u!==undefined)p.upd=u;return s};
+const snapAll=()=>{snap=new Map(db.patients.map(p=>[p.id,pj(p)]));snapO=JSON.stringify(db.opts||{})};
+function stamp(){const now=new Date().toISOString();let ch=false;const ids=new Set();
+ db.patients.forEach(p=>{ids.add(p.id);const j=pj(p);if(snap.get(p.id)!==j){p.upd=now;snap.set(p.id,j);ch=true}});
+ for(const id of [...snap.keys()])if(!ids.has(id)){db.del=(db.del||[]).filter(x=>x.id!==id).concat({id,at:now});snap.delete(id);ch=true}
+ const o=JSON.stringify(db.opts||{});if(o!==snapO){snapO=o;ch=true}
+ if(ch){const d=new Date(),z=n=>String(n).padStart(2,'0');db.savedAt=`${d.getFullYear()}-${z(d.getMonth()+1)}-${z(d.getDate())} ${z(d.getHours())}:${z(d.getMinutes())}`;db.savedBy=DEVN}}
+snapAll();
+const save=()=>{try{stamp();localStorage.setItem(KEY,JSON.stringify(db));localStorage.setItem(KEY+'-ui',JSON.stringify(ui))}catch(e){toast('瀏覽器無法儲存，請用「備份」保留資料',false)}};
 const undo=[];
 function mut(msg,fn,keep){undo.push(JSON.stringify(db));if(undo.length>40)undo.shift();fn();save();if(!keep)render();else renderSide();if(msg)toast(msg,true)}
 let tt;function toast(m,u){$('tmsg').textContent=m;$('tundo').hidden=!u;$('toast').hidden=false;clearTimeout(tt);tt=setTimeout(()=>$('toast').hidden=true,5000)}
@@ -950,14 +960,30 @@ document.addEventListener('dragover',e=>{if(e.target.closest&&e.target.closest('
 document.addEventListener('drop',e=>{const z=e.target.closest&&e.target.closest('#rxz');if(!z)return;e.preventDefault();const f=[...e.dataTransfer.files].find(f=>f.type.startsWith('image/'));if(f)rxImage(f)});
 
 /* ---- backup ---- */
-function restore(txt){try{const d=JSON.parse(txt);if(!Array.isArray(d.patients))throw 0;mut(`已還原 ${d.patients.length} 位病人`,()=>{d.patients.forEach(maskP);d.masked=true;d.lastBackup=db.lastBackup;db=d;ui.page='dash'});return true}catch(e){toast('檔案格式不正確，未還原',false);return false}}
-async function dlBackup(){const name=`CCU查房備份_${TODAY}.json`,data=JSON.stringify(db);let ok=false;
+function restore(txt,mode){let d;try{d=JSON.parse(txt);if(!Array.isArray(d.patients))throw 0}catch(e){toast('檔案格式不正確，未匯入',false);return false}
+ if(mode==='merge'){let r;mut('',()=>{r=merge(d);ui.page='dash'});toast(`已合併：新增 ${r.add}、更新 ${r.upd}、保留本機 ${r.keep}${r.rm?'、移除 '+r.rm:''} 位病人`,true);return true}
+ mut(`已取代為備份檔的 ${d.patients.length} 位病人`,()=>{d.patients.forEach(maskP);d.masked=true;d.staffMasked=true;d.lastBackup=db.lastBackup;db=d;snapAll();ui.page='dash'});return true}
+function merge(d){const L=new Map(db.patients.map(p=>[p.id,p])),dl=new Map();
+ [...(db.del||[]),...(d.del||[])].forEach(x=>{if(!dl.has(x.id)||dl.get(x.id)<x.at)dl.set(x.id,x.at)});
+ const r={add:0,upd:0,keep:0,rm:0};
+ d.patients.forEach(q=>{maskP(q);const p=L.get(q.id),da=dl.get(q.id);
+  if(!p){if(da&&da>=(q.upd||''))return;db.patients.push(q);r.add++;return}
+  if((q.upd||'')>(p.upd||'')){Object.keys(p).forEach(k=>delete p[k]);Object.assign(p,q);r.upd++}else r.keep++});
+ db.patients=db.patients.filter(p=>{const da=dl.get(p.id);if(da&&da>(p.upd||'')){r.rm++;return false}return true});
+ db.del=[...dl].map(([id,at])=>({id,at}));
+ db.opts=db.opts||{};const o=d.opts||{};['dr','res'].forEach(k=>{if(o[k])db.opts[k]=[...new Set([...(db.opts[k]||[]),...o[k]])]});
+ if(o.flowx){const fx=db.opts.flowx||[];o.flowx.forEach(x=>{if(!fx.some(y=>y.k===x.k))fx.push(x)});db.opts.flowx=fx}
+ if((d.savedAt||'')>(db.savedAt||'')){db.savedAt=d.savedAt;db.savedBy=d.savedBy}
+ snapAll();return r}
+async function dlBackup(){const ns=nowS().replace(/[-:]/g,'').replace(' ','_'),name=`CCU查房備份_${ns}_${DEVN}.json`,data=JSON.stringify(db);let ok=false;
  try{const dl=window.claude?.use?await Promise.race([window.claude.use('downloads'),new Promise(r=>setTimeout(()=>r(null),3000))]):null;if(dl){await dl.save({filename:name,data:new Blob([data],{type:'application/json'})});ok=true}}catch(e){if(window.claude?.use){toast('未下載：'+(e&&e.message||'已取消'),false);return}}
  if(!ok){try{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([data],{type:'application/json'}));a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},2000);ok=true}catch(e){}}
  if(ok){db.lastBackup=nowS();save();bkInfo();toast('已下載備份檔',false)}else copy(data)}
 const nowS=()=>{const d=new Date();return ymd(d)+' '+pad(d.getHours())+':'+pad(d.getMinutes())};
-function bkInfo(){const el=$('bk');if(!el)return;const n=db.lastBackup?days(db.lastBackup.slice(0,10)):null;el.textContent=n==null?'尚未備份 · ':n>=7?`距上次備份 ${n} 天，建議備份 · `:'';el.style.color=n==null||n>=7?'var(--hi)':''}
-document.addEventListener('change',e=>{if(e.target.id==='bkf'){const f=e.target.files[0];if(!f)return;f.text().then(t=>{if(restore(t))close()})}});
+function bkInfo(){const sv=$('sv');if(sv){const a=db.savedAt;const old=a&&a.slice(0,10)!==TODAY;sv.textContent=a?`資料更新於 ${a.slice(5,10).replace('-','/')} ${a.slice(11)}（${db.savedBy||'—'}）${old?'，不是今天的資料':''} · `:'';sv.style.color=old?'var(--hi)':''}
+ document.querySelectorAll('[data-act="dlBk"].qx').forEach(b=>b.textContent=DEVN==='iPad'?'匯出備份':'傳到 iPad');
+ const el=$('bk');if(!el)return;const n=db.lastBackup?days(db.lastBackup.slice(0,10)):null;el.textContent=n==null?'尚未備份 · ':n>=7?`距上次備份 ${n} 天，建議備份 · `:'';el.style.color=n==null||n>=7?'var(--hi)':''}
+document.addEventListener('change',e=>{if(e.target.id==='bkf'){const f=e.target.files[0];if(!f)return;const m=(document.querySelector('input[name=rmode]:checked')||{}).value||'merge';f.text().then(t=>{if(restore(t,m))close()})}});
 
 /* ---- actions ---- */
 const H={
@@ -987,9 +1013,9 @@ const H={
  copyHo:()=>copy(summary(P())),
  handAll:()=>copy(db.patients.filter(p=>p.status==='active').sort((a,b)=>String(a.bed).localeCompare(String(b.bed),undefined,{numeric:true})).map(summary).join('\n\n────────\n\n')),
  imp:()=>$('xf').click(),
- io:()=>modal('備份／還原',`<div class="w"><b>下載備份檔</b><p class="note" style="margin:4px 0 8px">把全部病人資料存成一個 .json 檔（iPad 會存到「檔案」App）。可用 AirDrop 傳到另一台裝置再還原。${db.lastBackup?'上次備份：'+esc(db.lastBackup):'尚未備份過'}</p><button type="button" class="btn pri" data-act="dlBk">下載備份檔</button></div>
- <div class="w" style="margin-top:8px"><b>從備份檔還原</b><p class="note" style="margin:4px 0 8px">選擇之前下載的 .json 備份檔，會取代這台裝置目前全部資料（可按「復原」救回）。</p><input type="file" id="bkf" accept=".json,application/json"></div>
- <details class="w" style="margin-top:8px"><summary class="sub" style="cursor:pointer;min-height:44px;display:flex;align-items:center">進階：用複製貼上搬資料</summary><label class="fg" style="display:grid;gap:4px">目前全部資料<textarea readonly style="min-height:90px">${esc(JSON.stringify(db))}</textarea></label><button type="button" class="btn sm" data-act="copyEx" style="margin-top:8px">複製</button><label class="fg" style="display:grid;gap:4px;margin-top:8px">貼上備份資料<textarea name="imp" style="min-height:90px"></textarea></label></details>`,f=>{const v=f.elements.imp&&f.elements.imp.value.trim();if(!v){return true}return restore(v)},'貼上還原'),
+ io:()=>modal('備份／還原',`<div class="w"><b>下載備份檔</b><p class="note" style="margin:4px 0 8px">把全部病人資料存成一個 .json 檔，檔名會帶日期時間與裝置（例如 CCU查房備份_20261222_0745_桌機.json）。用 AirDrop 或 iCloud 雲碟傳到 iPad，再到 iPad 的「備份／還原」選擇「合併」匯入。${db.lastBackup?'上次備份：'+esc(db.lastBackup):'尚未備份過'}</p><button type="button" class="btn pri" data-act="dlBk">下載備份檔</button></div>
+ <div class="w" style="margin-top:8px"><b>匯入備份檔</b><div style="display:grid;gap:6px;margin:6px 0 8px"><label class="note" style="display:flex;gap:8px;align-items:flex-start"><input type="radio" name="rmode" value="merge" checked style="width:auto;min-height:0;margin-top:3px"><span><b>合併（建議日常使用）</b>：同一位病人以較晚修改的版本為準，兩台裝置各自新增的病人都會保留。</span></label><label class="note" style="display:flex;gap:8px;align-items:flex-start"><input type="radio" name="rmode" value="replace" style="width:auto;min-height:0;margin-top:3px"><span><b>取代全部</b>：清掉這台裝置的資料，完全換成備份檔內容。第一次搬資料到新裝置時用這個（可清掉示範資料）。</span></label></div><input type="file" id="bkf" accept=".json,application/json"><p class="note" style="margin:6px 0 0">選好檔案就會立即匯入，按「復原」可救回。</p></div>
+ <details class="w" style="margin-top:8px"><summary class="sub" style="cursor:pointer;min-height:44px;display:flex;align-items:center">進階：用複製貼上搬資料</summary><label class="fg" style="display:grid;gap:4px">目前全部資料<textarea readonly style="min-height:90px">${esc(JSON.stringify(db))}</textarea></label><button type="button" class="btn sm" data-act="copyEx" style="margin-top:8px">複製</button><label class="fg" style="display:grid;gap:4px;margin-top:8px">貼上備份資料<textarea name="imp" style="min-height:90px"></textarea></label></details>`,f=>{const v=f.elements.imp&&f.elements.imp.value.trim();if(!v){return true}return restore(v,(document.querySelector('input[name=rmode]:checked')||{}).value||'merge')},'貼上匯入'),
  dlBk:()=>dlBackup(),
  dialSet:()=>{const p=P(),D=p.dialysis||{},i=dialInfo(p)||{};const SCH=['','W135','W246','W1357','W2467','QD','QOD','PRN'];const F=[{k:'mode',l:'透析方式',t:'sel',o:[['','（無／停止透析）'],'HD','SLED','CVVH','CVVHD','CVVHDF','PD']},{k:'sched',l:'時程（HD／SLED）',t:'sel',o:SCH.map(x=>[x,x||'（未填）'])},{k:'schedx',l:'其他時程（自行輸入，例：W3、隔日）'},{k:'qb',l:'Qb 血流（mL/min）',t:'num'},{k:'eff',l:'Effluent 流速（mL/h）',t:'num'},{k:'uf',l:'脫水速率（mL/h）',t:'num'},{k:'anti',l:'抗凝（例：heparin、citrate、無）'},{k:'since',l:'開始日期',t:'date'},{k:'note',l:'備註',t:'area'}];
   modal('透析設定',`<p class="w note" style="margin:0">設定後以這裡為準；未設定時依「管路・支持治療」勾選的 HD／SLED／CVVH（或 ESRD）判斷。CRRT 的 Effluent 會依最新體重換算 mL/kg/h。</p>`+fields(F,{...D,mode:D.mode||(i.mode&&i.mode!=='ESRD'?i.mode:''),sched:SCH.includes(D.sched||i.sched||'')?(D.sched||i.sched||''):'',schedx:SCH.includes(D.sched||'')?'':(D.sched||'')}),f=>{const v=collect(F,f);v.sched=v.schedx||v.sched;delete v.schedx;mut(v.mode?'已更新透析設定':'已清除透析設定',()=>{p.dialysis=v.mode?v:{};for(const ch of p.dev)if(/^(hd|sled|cvvh|pd)/i.test(ch.t))ch.on=v.mode?((/cvvh/i.test(ch.t)&&/cvvh/i.test(v.mode))||(/sled/i.test(ch.t)&&v.mode==='SLED')||(/^hd/i.test(ch.t)&&v.mode==='HD')||(/^pd/i.test(ch.t)&&v.mode==='PD')):false})})},
