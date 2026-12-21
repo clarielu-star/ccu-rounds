@@ -914,6 +914,26 @@ const isFreq=t=>/^(Q\d+H(-\d+)?|Q[IL1]+\d*H(-\d+)?|QD\w*|QID\w*|Q[IL1]{2}D\w*|BI
 function ymdOf(mmdd,ref){const m=String(mmdd).match(/(\d{1,2})\D?(\d{2})/);if(!m)return '';const mo=+m[1],d=+m[2];if(mo<1||mo>12||d<1||d>31)return '';const t=pd(TODAY);let y=t.getFullYear();if(mo>t.getMonth()+2)y--;let s=`${y}-${pad(mo)}-${pad(d)}`;if(ref&&s<ref)s=`${y+1}-${pad(mo)}-${pad(d)}`;return s}
 const LABMAP=[['cr',/creatinine|\bcrea\b|\bscr\b/i,[.1,20]],['alt',/sgpt|\balt\b|gpt/i,[1,9999]],['ast',/sgot|\bast\b|got/i,[1,9999]],['na',/sodium\s*\(?na|\bna\b/i,[100,190]],['k',/potassium|\(k\)|\bk\b/i,[1.5,9.5]],['mg',/magnesium|\bmg\b/i,[.5,6]],['ca',/calcium|\bca\b/i,[4,16]],['p',/phosph|\bp\b/i,[.5,15]],['hb',/hemoglobin|\bhgb\b|\bhb\b/i,[3,22]],['plt',/platelet|\bplt\b/i,[1,1500]],['inr',/\binr\b/i,[.5,15]],['ldl',/\bldl/i,[10,400]],['a1c',/hba1c|\ba1c/i,[3,20]],['ua',/uric/i,[.5,20]],['bs',/glucose|血糖|\bbs\b/i,[20,900]]];
 function fixVal(raw,[lo,hi]){let s=String(raw).replace(/[^\d.]/g,'');let v=parseFloat(s);if(!isFinite(v))return null;if((v<lo||v>hi)&&!s.includes('.')&&s.length>1){for(let i=1;i<s.length;i++){const w=parseFloat(s.slice(0,i)+'.'+s.slice(i));if(w>=lo&&w<=hi)return w}}return v>=lo&&v<=hi?v:null}
+const HUNIT=/^(drop|drops|gtt|vial|amp|bot|tab|tabs|cap|caps|puff|puffs|iu|u|unit|units|ml|mg|g|mcg|pack|包|粒|顆|錠|支|瓶|片|#)$/i;
+function parseHome(txt){const meds=[];
+ for(let line of String(txt).split(/\r?\n/)){line=line.replace(/[|｜]/g,' ').trim();
+  const ds=[...line.matchAll(/(20\d\d)\s*[-\/.]\s*(\d{1,2})\s*[-\/.]\s*(\d{1,2})/g)];if(!ds.length)continue;
+  const D=m=>`${m[1]}-${pad(+m[2])}-${pad(+m[3])}`;const start=D(ds.length>=3?ds[1]:ds[0]),end=ds.length>=2?D(ds.length>=3?ds[2]:ds[1]):'';
+  const lm=ds[ds.length-1];let rest=line.slice(lm.index+lm[0].length);
+  let tok=rest.trim().split(/\s+/).filter(Boolean);while(tok.length&&!/[A-Za-z]{2}/.test(tok[0]))tok.shift();if(ds.length>=3&&tok.length>2&&/^[A-Z]{2,5}$/.test(tok[0])&&/[A-Za-z]{3}/.test(tok[1]))tok.shift();
+  const fi=tok.findIndex((t,i)=>i>0&&isFreq(t));if(fi<1)continue;
+  const freq=nFreq(tok[fi]);let j=fi-1,route='',unit='',qty='';
+  if(RT.test(tok[j].toUpperCase())){route=tok[j].toUpperCase();j--}
+  if(j>0&&HUNIT.test(tok[j])&&!/^\d/.test(tok[j])){unit=tok[j];j--}
+  if(j>0&&/^\d[\d.\/]*$/.test(tok[j])){qty=tok[j];j--}
+  let name=tok.slice(0,j+1).join(' ').replace(/[\[{]/g,'(').replace(/[\]}]/g,')').replace(/\bI(?=mg\b)/g,'1').replace(/,\//g,'/').replace(/\s+/g,' ').trim();if(!/[A-Za-z]{3}/.test(name))continue;
+  const days=/^\d{1,3}$/.test(tok[fi+1]||'')?tok[fi+1]:'';
+  meds.push({name,dose:qty?(qty+(unit?' '+unit:'#')):'',route,freq,start,end,days})}
+ return {meds,labs:[]}}
+function homeTidy(r){const ref=(P()&&(P().doa||P().ccuIn))||TODAY;const by=new Map();
+ for(const m of r.meds){m.name=m.name.replace(/\s+/g,' ').trim();const k=low(m.name).replace(/[^a-z0-9]/g,'').slice(0,13);const o=by.get(k);if(!o||String(m.start||'')>String(o.start||''))by.set(k,m)}
+ const meds=[...by.values()];meds.forEach(m=>{m.old=!!((m.end&&m.end<ref)||/^STAT|^ST$/.test(m.freq||''));const t=[m.start&&m.end?`${md(m.start)}–${md(m.end)}`:'',m.days?m.days+' 天':''].filter(Boolean).join('，');m.note=[m.note,t].filter(Boolean).join('；')});
+ meds.sort((a,b)=>a.old-b.old);return {meds,labs:[]}}
 function parseText(txt){const meds=[],labs=[];
  for(let line of String(txt).split(/\r?\n/)){
   for(const [k,re,rg] of LABMAP){const m=line.match(new RegExp('('+re.source+')[^0-9]{0,14}(\\d[\\d.]*)\\s*[\\[(（]?\\s*(\\d{1,2})[/.\\s]?(\\d{2})\\s*\\d{1,2}[:.]?\\d{2}','i'));if(m){const v=fixVal(m[m.length-3],rg);if(v!=null&&!labs.some(l=>l.k===k))labs.push({k,v,date:ymdOf(m[m.length-2]+'/'+m[m.length-1])});line=line.slice(0,m.index)}}
@@ -929,10 +949,11 @@ function parseText(txt){const meds=[],labs=[];
 async function sampleEngine(){try{if(!window.claude||!window.claude.use)return null;const s=await Promise.race([window.claude.use('sample'),new Promise(r=>setTimeout(()=>r(null),4000))]);if(!s)return null;const l=await s.limits();return l&&l.images?s:null}catch(e){return null}}
 async function byClaude(s,blob){
  if(RXM==='home'){const pr=`這是病人居家用藥（HomeMed）的截圖，可能是門診處方、藥袋、出院帶藥單、健保雲端藥歷或護理入院評估的用藥欄。請讀出每一項藥品，只輸出 JSON，不要其他文字：
-{"meds":[{"name":"藥品名稱含商品名與規格，如 Exforge 5/80 mg","dose":"每次劑量含單位，如 1 tab、0.5#、5 mg","route":"途徑，如 PO、SC、INHL，看不到就留空","freq":"頻率原文，如 QD、BID、HS、QOD","note":"天數、備註或適應症，沒有就留空"}]}
-看不清楚的欄位留空字串，不要猜。同一藥品只列一次。`;
+{"meds":[{"name":"藥品名稱，學名加括號內商品名與規格，照原文，如 Dapagliflozin (Forxiga Film-Coated Tablets 10mg)","dose":"每次劑量：數量加單位，如 1 Drop、450 IU；單位欄空白時寫成 1#","route":"途徑，如 PO、SC、OU，沒有就留空","freq":"頻率原文，如 QD、BID、HS、QDPC、STAT","start":"開始日期 YYYY-MM-DD","end":"結束日期 YYYY-MM-DD","days":"給藥天數，數字"}]}
+常見格式：(1) 開始日、結束日、藥名、劑量、單位、頻次、天數、來源院所、總量；(2) 自費、處方日、開始日、結束日、醫師、藥名、劑量、單位、途徑、頻次、天數、科別、門診用藥、總量。不要輸出醫師姓名、院所名稱、科別或總量。每一列都列出（舊處方也列），看不清楚的欄位留空字串，不要猜。`;
   const r=await s(pr,{images:[blob],modelTier:'default'});const t=r.text||'';const j=JSON.parse(t.slice(t.indexOf('{'),t.lastIndexOf('}')+1));
-  return {meds:(j.meds||[]).filter(m=>m&&m.name).map(m=>({name:String(m.name),dose:String(m.dose||''),route:String(m.route||'').toUpperCase(),freq:String(m.freq||'').toUpperCase(),note:String(m.note||'')})),labs:[]}}
+  const dt=x=>{const m=String(x||'').match(/(20\d\d)\D(\d{1,2})\D(\d{1,2})/);return m?`${m[1]}-${pad(+m[2])}-${pad(+m[3])}`:''};
+  return {meds:(j.meds||[]).filter(m=>m&&m.name).map(m=>({name:String(m.name),dose:String(m.dose||''),route:String(m.route||'').toUpperCase(),freq:String(m.freq||'').toUpperCase(),start:dt(m.start),end:dt(m.end),days:String(m.days||'').replace(/\D/g,''),note:''})),labs:[]}}
  const prompt=`這是醫院醫令系統的用藥清單截圖（可能附有檢驗值小視窗）。請讀出每一列藥品，只輸出 JSON，不要其他文字：
 {"meds":[{"name":"藥品名稱含規格，如 Cefazolin 1000 mg/Vial","dose":"使用劑量含單位，如 1000 mg","route":"途徑，如 IVD、PO、SC、OU、INHL","freq":"頻率原文，如 Q12H、BIDPC","start":"開始日期 MM/DD","end":"截止日期 MM/DD","abx":true或false（抗生素／抗黴菌／抗病毒，或「!」欄有「抗」標記）,"cls":"從這些分類擇一：${CLS.join('、')}"}],"labs":[{"item":"cr|alt|ast|na|k|mg|ca|p|hb|plt|inr|ldl|a1c|ua 之一（a1c＝HbA1c，ua＝uric acid）","value":數字,"date":"MM/DD"}]}
 看不清楚的欄位留空字串，不要猜。檢驗值只收上述項目。`;
@@ -949,12 +970,14 @@ function rxOpen(mode){RXM=mode==='home'?'home':'meds';RX={meds:[],labs:[]};modal
 async function rxImage(blob){const st=$('rxs');if(!st)return;st.innerHTML=`<img src="${URL.createObjectURL(blob)}" alt="截圖預覽" style="max-width:100%;max-height:180px;border-radius:8px;border:1.5px solid var(--line)"><p class="sub" id="rxm">辨識中…</p>`;
  try{const s=await sampleEngine();let r,how;
   if(s){$('rxm').textContent='由 Claude 辨識中（約 10–30 秒）…';r=await byClaude(s,await shrink(blob));how='由 Claude 辨識'}
-  else{$('rxm').textContent='本機離線辨識中（第一次需載入辨識元件）…';const w=await tess();const c=await prep(blob);const {data}=await w.recognize(c);RXT=data.text;window.__rxt=RXT;r=parseText(data.text);how='本機離線辨識（較易出錯，請逐項核對）'}
+
+  else{$('rxm').textContent='本機離線辨識中（第一次需載入辨識元件）…';const w=await tess();const c=await prep(blob);const {data}=await w.recognize(c);RXT=data.text;window.__rxt=RXT;r=RXM==='home'?parseHome(data.text):parseText(data.text);how='本機離線辨識（較易出錯，請逐項核對）'}
+  if(RXM==='home'){r=homeTidy(r);const n=r.meds.filter(m=>m.old).length;$('rxm').textContent=`${how}：找到 ${r.meds.length} 項藥品${n?`，其中 ${n} 項在入院前已結束或為單次用藥，預設不勾選`:''}。請核對後勾選匯入。`}else
   $('rxm').textContent=`${how}：找到 ${r.meds.length} 項藥品、${r.labs.length} 項檢驗值。請核對後勾選匯入。`;RX=r;rxRender()}
  catch(e){const m=$('rxm');if(m)m.textContent='辨識失敗：'+(e&&e.message?e.message:'請改用較清晰的截圖，或在離線版使用本機辨識')}}
 function rxRender(){const p=P(),el=$('rxr');if(!el)return;
  if(RXM==='home'){const ex=m=>p.home.find(x=>low(x.name).split(/[\s(]/)[0]===low(m.name).split(/[\s(]/)[0]);const PL=S.home.fields.find(f=>f.k==='plan').o;
-  el.innerHTML=RX.meds.length?`<div class="scroll"><table class="rxt"><thead><tr><th>匯入</th><th>藥名</th><th>劑量</th><th>途徑</th><th>頻次</th><th>住院處置</th><th>備註</th><th></th></tr></thead><tbody>${RX.meds.map((m,i)=>`<tr><td><input type="checkbox" name="rk${i}" checked aria-label="匯入 ${esc(m.name)}"></td><td><input name="rn${i}" value="${esc(m.name)}"></td><td><input name="rd${i}" value="${esc(m.dose)}" style="width:6em"></td><td><input name="rr${i}" value="${esc(m.route)}" style="width:4.5em"></td><td><input name="rf${i}" value="${esc(m.freq)}" style="width:6em"></td><td><select name="rp${i}">${PL.map(o=>`<option ${o==='待評估'?'selected':''}>${esc(o)}</option>`).join('')}</select></td><td><input name="ro${i}" value="${esc(m.note||'')}" style="width:8em"></td><td>${ex(m)?'<span class="pill m">已有，將更新</span>':'<span class="pill t">新增</span>'}</td></tr>`).join('')}</tbody></table></div>`:'<p class="sub">沒有辨識到藥品。</p>';return}const ex=m=>p[m.abx?'abx':'meds'].find(x=>isAct(x)&&low(x.name).split(/[\s(]/)[0]===low(m.name).split(/[\s(]/)[0]&&(!x.route||!m.route||x.route===m.route));
+  el.innerHTML=RX.meds.length?`<div class="scroll"><table class="rxt"><thead><tr><th>匯入</th><th>藥名</th><th>劑量</th><th>途徑</th><th>頻次</th><th>住院處置</th><th>備註</th><th></th></tr></thead><tbody>${RX.meds.map((m,i)=>`<tr><td><input type="checkbox" name="rk${i}" ${m.old?'':'checked'} aria-label="匯入 ${esc(m.name)}"></td><td><input name="rn${i}" value="${esc(m.name)}"></td><td><input name="rd${i}" value="${esc(m.dose)}" style="width:6em"></td><td><input name="rr${i}" value="${esc(m.route)}" style="width:4.5em"></td><td><input name="rf${i}" value="${esc(m.freq)}" style="width:6em"></td><td><select name="rp${i}">${PL.map(o=>`<option ${o==='待評估'?'selected':''}>${esc(o)}</option>`).join('')}</select></td><td><input name="ro${i}" value="${esc(m.note||'')}" style="width:8em"></td><td>${m.old?'<span class="pill">已結束</span>':ex(m)?'<span class="pill m">已有，將更新</span>':'<span class="pill t">新增</span>'}</td></tr>`).join('')}</tbody></table></div>`:'<p class="sub">沒有辨識到藥品。</p>';return}const ex=m=>p[m.abx?'abx':'meds'].find(x=>isAct(x)&&low(x.name).split(/[\s(]/)[0]===low(m.name).split(/[\s(]/)[0]&&(!x.route||!m.route||x.route===m.route));
  el.innerHTML=(RX.meds.length?`<div class="scroll"><table class="rxt"><thead><tr><th>匯入</th><th>藥名</th><th>劑量</th><th>途徑</th><th>頻率</th><th>開始</th><th>截止</th><th>分類</th><th></th></tr></thead><tbody>${RX.meds.map((m,i)=>`<tr><td><input type="checkbox" name="rk${i}" checked aria-label="匯入 ${esc(m.name)}"></td><td><input name="rn${i}" value="${esc(m.name)}"></td><td><input name="rd${i}" value="${esc(m.dose)}" style="width:7em"></td><td><input name="rr${i}" value="${esc(m.route)}" style="width:4.5em"></td><td><input name="rf${i}" value="${esc(m.freq)}" style="width:6em"></td><td><input type="date" name="rs${i}" value="${esc(m.start)}"></td><td><input type="date" name="re${i}" value="${esc(m.end)}"></td><td><select name="rc${i}">${CLS.map(c=>`<option ${c===m.cls?'selected':''}>${esc(c)}</option>`).join('')}</select></td><td>${ex(m)?'<span class="pill m">更新</span>':'<span class="pill t">新增</span>'}</td></tr>`).join('')}</tbody></table></div>
  <label class="chk"><input type="checkbox" name="rstop"> 截圖中沒有、但目前「使用中」的藥品與抗生素，設為今日停用</label>`:'<p class="sub">沒有辨識到藥品。</p>')+
  (RX.labs.length?`<b style="display:block;margin-top:12px">檢驗值（寫入每日紀錄；LDL、HbA1c、UA 寫入不定期檢驗）</b><div class="chips" style="margin-top:6px">${RX.labs.map((l,i)=>`<label class="chk"><input type="checkbox" name="lk${i}" checked> ${esc(SLK[l.k]||(FL[l.k]?FL[l.k][1]:l.k))} ${esc(l.v)}${l.date?'（'+esc(md(l.date))+'）':''}</label>`).join('')}</div>`:'')}
@@ -972,7 +995,7 @@ function rxApply(f){const p=P();if(!RX||(!RX.meds.length&&!RX.labs.length)){toas
   for(const l of labs){const d=l.date||TODAY;if(SLK[l.k]){let r=p.slab.find(x=>x.date===d);if(!r){r={date:d,ldl:'',a1c:'',ua:'',note:''};p.slab.push(r)}r[l.k]=String(l.v);continue}p.flow.v[l.k]=p.flow.v[l.k]||{};p.flow.v[l.k][d]=String(l.v);if(!p.flow.dates.includes(d))p.flow.dates.push(d)}});
  toast(`已匯入：新增 ${add}、更新 ${upd} 項藥品${labs.length?'，'+labs.length+' 項檢驗值':''}`,true)}
 function rxPaste(e){if($('ov').hidden||!$('rxz'))return;const it=[...(e.clipboardData||{}).items||[]];const im=it.find(i=>i.type.startsWith('image/'));if(im){e.preventDefault();rxImage(im.getAsFile());return}
- const t=(e.clipboardData||window.clipboardData).getData('text');if(t&&e.target.closest&&e.target.closest('#rxz')){e.preventDefault();RX=parseText(t.replace(/\t/g,' '));$('rxs').innerHTML=`<p class="sub" id="rxm">從貼上的文字找到 ${RX.meds.length} 項藥品、${RX.labs.length} 項檢驗值。</p>`;rxRender()}}
+ const t=(e.clipboardData||window.clipboardData).getData('text');if(t&&e.target.closest&&e.target.closest('#rxz')){e.preventDefault();RX=RXM==='home'?homeTidy(parseHome(t.replace(/\t/g,' '))):parseText(t.replace(/\t/g,' '));$('rxs').innerHTML=`<p class="sub" id="rxm">從貼上的文字找到 ${RX.meds.length} 項藥品、${RX.labs.length} 項檢驗值。</p>`;rxRender()}}
 document.addEventListener('paste',rxPaste);
 document.addEventListener('change',e=>{if(e.target.id==='rxf'&&e.target.files[0])rxImage(e.target.files[0])});
 document.addEventListener('dragover',e=>{if(e.target.closest&&e.target.closest('#rxz'))e.preventDefault()});
