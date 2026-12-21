@@ -468,6 +468,17 @@ function chads(p,c){
 /* ---- drug rules ---- */
 const isAct=m=>!m.end||m.end>=TODAY;
 const actAll=p=>[...p.meds.filter(isAct),...p.abx.filter(isAct)];
+const HSTOP=new Set('tablet tablets tabs film coated solution injection prolonged release extended effervescent units unit capsule capsules oral sustained hydrochloride fumarate sodium potassium calcium besylate maleate tartrate succinate mesylate magnesium vial bottle drop drops tab cap'.split(' '));
+const hTok=n=>new Set((low(n).match(/[a-z]{4,}/g)||[]).filter(w=>!HSTOP.has(w)).map(w=>GEN[w]||w));
+const fBase=f=>String(f||'').toUpperCase().replace(/[^A-Z0-9]/g,'').replace(/(AC|PC|CC)$/,'').replace(/^QHS$/,'HS');
+function perDose(m){const d=String(m.dose||'');let x=d.match(/([\d.]+)\s*(mg|mcg|g|iu|u|unit|units)\b/i);if(x)return {v:+x[1]*(/^g$/i.test(x[2])?1000:1),u:/iu|u|unit/i.test(x[2])?'u':/mcg/i.test(x[2])?'mcg':'mg'};
+ const q=d.match(/([\d.\/]+)\s*(#|tab|顆|粒|錠|片)?/i);const s=String(m.name).match(/([\d.]+)\s*(mg|mcg)\b/i);if(q&&s&&!/\//.test(q[1]))return {v:+q[1]*+s[1],u:s[2].toLowerCase()};return null}
+function homeCmp(p,h){const ht=hTok(h.name);if(!ht.size)return null;const m=actAll(p).find(x=>[...hTok(x.name)].some(w=>ht.has(w)));if(!m)return {s:'none'};
+ const a=perDose(h),b=perDose(m);const doseDiff=a&&b&&a.u===b.u&&Math.abs(a.v-b.v)>1e-6;const fDiff=h.freq&&m.freq&&fBase(h.freq)!==fBase(m.freq);
+ return {s:doseDiff||fDiff?'diff':'same',m,why:[doseDiff?'劑量':'',fDiff?'頻次':''].filter(Boolean).join('、')}}
+const hOff=h=>/暫停|停用/.test(h.plan||'');
+function cmpCell(p,h){const c=homeCmp(p,h);if(!c)return '<span class="sub">—</span>';const ms=c.m?`${esc(c.m.name)} ${esc(c.m.dose||'')} ${esc(c.m.freq||'')}`:'';
+ return c.s==='same'?`<span class="pill t">✓ 已開立</span><div class="sub">${ms}</div>`:c.s==='diff'?`<span class="pill m">△ ${esc(c.why)}不同</span><div class="sub">${ms}</div>`:`<span class="pill ${hOff(h)?'':'h'}">✕ 未開立</span>`}
 const low=s=>String(s||'').toLowerCase();
 const fm=(p,ws)=>actAll(p).filter(m=>ws.some(w=>low(m.name).includes(w)));
 const hasW=(p,ws)=>fm(p,ws).length>0;
@@ -623,6 +634,10 @@ function alerts(p,c){
   if(!L||days(L.date)>win){if(dy>=st)add('mid','TDM',`${m.name} 使用中，${L?'最近一次 '+md(L.date)+'（'+L.level+'）':'尚無 TDM'}：${msg}。`)}
   else{const v=num(L.level);if(v!=null&&((lo!=null&&v<lo)||(hi!=null&&v>hi)))add(k==='dig'&&v>2?'high':'mid','TDM',`${lb} 濃度 ${L.level}（${md(L.date)}）${lo!=null&&v<lo?'偏低':'偏高'}：評估調整劑量。`);
    if(k==='vanco'&&!d){const cr0=series(p,'cr').filter(r=>r.d<=L.date).pop(),cr1=last(p,'cr');if(cr0&&cr1&&cr1.d>L.date&&cr1.v-cr0.v>=.3)add('mid','TDM',`Vancomycin：TDM 後 SCR ${cr0.v} → ${cr1.v}，建議重測濃度。`)}}}
+ /* HomeMed 對照住院醫囑 */
+ {const no=[],df=[];(p.home||[]).forEach(h=>{if(hOff(h))return;const c=homeCmp(p,h);if(!c)return;const n=String(h.name).split(/\s*\(/)[0];if(c.s==='none')no.push(n);else if(c.s==='diff'&&!/調整/.test(h.plan||''))df.push(`${n}（${c.why}）`)});
+  if(no.length)add('mid','HomeMed',`HomeMed 有 ${no.length} 項未開立住院醫囑：${no.join('、')}；確認是刻意暫停或漏開，處置可改為「暫停／停用」。`);
+  if(df.length)add('info','HomeMed',`HomeMed 與住院醫囑不同：${df.join('、')}；若為刻意調整，處置可改為「調整」。`)}
  return A.sort((a,b)=>({high:0,mid:1,info:2}[a.l]-{high:0,mid:1,info:2}[b.l]));
 }
 function lastEF(p){const e=arrify(p.echo).filter(x=>num(x.ef)!=null).sort((a,b)=>String(b.date).localeCompare(String(a.date)))[0];return e?num(e.ef):null}
@@ -793,9 +808,9 @@ function table(k,p){
  const sk=s.fields[0].t==='date'?s.fields[0].k:null;
  if(sk)rows.sort((a,b)=>String(b[0][sk]||'').localeCompare(String(a[0][sk]||'')));
  if(k==='meds'||k==='abx')rows.sort((a,b)=>(!isAct(a[0]))-(!isAct(b[0])));
- const body=rows.map(([r,i])=>`<tr class="${(k==='meds'||k==='abx')&&!isAct(r)?'off':''}">${s.fields.map(f=>`<td data-l="${esc(f.l)}">${cell(f,r,k)}</td>`).join('')}<td class="act">${(k==='meds'||k==='abx')&&isAct(r)?`<button data-act="stop" data-k="${k}" data-i="${i}">今日停</button>`:''}<button data-act="edit" data-k="${k}" data-i="${i}">編輯</button><button data-act="del" data-k="${k}" data-i="${i}">刪除</button></td></tr>`).join('');
+ const body=rows.map(([r,i])=>`<tr class="${(k==='meds'||k==='abx')&&!isAct(r)?'off':''}">${s.fields.map(f=>`<td data-l="${esc(f.l)}">${cell(f,r,k)}</td>`).join('')}${k==='home'?`<td data-l="住院醫囑">${cmpCell(p,r)}</td>`:''}<td class="act">${(k==='meds'||k==='abx')&&isAct(r)?`<button data-act="stop" data-k="${k}" data-i="${i}">今日停</button>`:''}<button data-act="edit" data-k="${k}" data-i="${i}">編輯</button><button data-act="del" data-k="${k}" data-i="${i}">刪除</button></td></tr>`).join('');
  const def=k==='notes'||k==='cx'||k==='tdm'||k==='echo'||k==='cag'?{date:TODAY}:k==='meds'||k==='abx'?{start:TODAY}:{};
- return `<div class="ch"><h3>${s.title}</h3><span class="pill">${arr.length} 筆</span></div>${arr.length?`<table class="stack"><thead><tr>${s.fields.map(f=>`<th>${esc(f.l)}</th>`).join('')}<th></th></tr></thead><tbody>${body}</tbody></table>`:'<p class="sub">尚無紀錄。</p>'}
+ return `<div class="ch"><h3>${s.title}</h3><span class="pill">${arr.length} 筆</span></div>${arr.length?`<table class="stack"><thead><tr>${s.fields.map(f=>`<th>${esc(f.l)}</th>`).join('')}${k==='home'?'<th>住院醫囑</th>':''}<th></th></tr></thead><tbody>${body}</tbody></table>`:'<p class="sub">尚無紀錄。</p>'}
  <details class="add"${arr.length?'':' open'}><summary>＋ 新增${s.title}</summary><form data-add="${k}"><div class="fg">${fields(s.fields,def)}<div class="fbar"><button class="btn pri">儲存</button></div></div></form></details>`;
 }
 function fields(fs,v={}){return fs.map(f=>{const val=v[f.k]??'';
