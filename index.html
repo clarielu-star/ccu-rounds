@@ -641,8 +641,11 @@ function alerts(p,c){
   if(ppi.length){const at=[...new Map(actAll(p).filter(m=>clsOf(m)==='抗凝／抗血小板'&&!/alteplase|actilyse|tenecteplase/i.test(m.name)).map(m=>[low(m.name).split(/[\s(]/)[0],m])).values()];
    const lim=ymd(new Date(Date.now()-183*864e5));const egd=(p.exam||[]).filter(e=>/胃鏡|egd|panendo|\bpes\b|upper\s*gi\s*endo/i.test(e.type+' '+e.text)&&e.date&&e.date>=lim).sort((a,b)=>b.date.localeCompare(a.date))[0];
    const pn=ppi.map(m=>m.name).join('、');
-   if(at.length>=2||egd)add('info','健保',`${pn}：符合 PPI 健保給付（${[at.length>=2?`併用 ${at.length} 種抗凝／抗血小板：${at.map(m=>m.name).join('、')}`:'',egd?`${md(egd.date)} 胃鏡報告`:''].filter(Boolean).join('；')}）。`);
-   else add('mid','健保',`${pn}：未符合 PPI 健保給付條件（需併用 ≥2 種抗凝／抗血小板，或 6 個月內有胃鏡報告；目前抗凝／抗血小板 ${at.length} 種${at.length?'：'+at.map(m=>m.name).join('、'):''}）。請確認適應症，或改自費／H2RA。`)}}
+   const LG=logOf(p),dxt=[(LG.length?LG[LG.length-1].text:p.sbar)||'',...p.dx.filter(x=>x.on).map(x=>x.t+' '+(x.note||''))].join('\n');
+   const PDX=[['上消化道出血',/ugi\s*b|ugib|upper\s*gi\s*(tract\s*)?bleed|gi\s*bleed|melena|hematemesis|coffee[-\s]?ground|tarry\s*stool|上消化道出血|消化道出血|解黑便/i],['消化性潰瘍',/peptic\s*ulcer|\bpud\b|\bpu\b|gastric\s*ulcer|\bgu\b|duodenal\s*ulcer|\bdu\b|消化性潰瘍|胃潰瘍|十二指腸潰瘍/i],['GERD／逆流性食道炎',/\bgerd\b|reflux\s*esophagitis|erosive\s*esophagitis|逆流性食道炎|胃食道逆流/i],['Zollinger-Ellison',/zollinger/i]];
+   const hitDx=PDX.filter(([,r])=>r.test(dxt)).map(([n])=>n);
+   if(at.length>=2||egd||hitDx.length)add('info','健保',`${pn}：符合 PPI 健保給付（${[at.length>=2?`併用 ${at.length} 種抗凝／抗血小板：${at.map(m=>m.name).join('、')}`:'',egd?`${md(egd.date)} 胃鏡報告`:'',hitDx.length?`診斷：${hitDx.join('、')}（請確認有內視鏡或病歷佐證）`:''].filter(Boolean).join('；')}）。`);
+   else add('mid','健保',`${pn}：未符合 PPI 健保給付條件（需併用 ≥2 種抗凝／抗血小板、6 個月內有胃鏡報告，或有上消化道出血、消化性潰瘍、GERD 等診斷；目前抗凝／抗血小板 ${at.length} 種${at.length?'：'+at.map(m=>m.name).join('、'):''}）。請確認適應症，或改自費／H2RA。`)}}
  /* HomeMed 對照住院醫囑 */
  {const no=[],df=[];(p.home||[]).forEach(h=>{if(hOff(h))return;const c=homeCmp(p,h);if(!c)return;const n=String(h.name).split(/\s*\(/)[0];if(c.s==='none')no.push(n);else if(c.s==='diff'&&!/調整/.test(h.plan||''))df.push(`${n}（${c.why}）`)});
   if(no.length)add('mid','HomeMed',`HomeMed 有 ${no.length} 項未開立住院醫囑：${no.join('、')}；確認是刻意暫停或漏開，處置可改為「暫停／停用」。`);
