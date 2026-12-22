@@ -1,0 +1,1331 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CCU 查房手札（示範版）</title>
+<meta name="claude:search" content="加護病房（CCU）臨床藥師查房工具，對應每床一張的 Excel 查房表。輸入身高、體重、SCR 會自動算 CrCl 與 IBW，勾選診斷後自動算 CHA2DS2-VASc，並依腎功能、抗血栓與交互作用產生用藥提醒。今日總覽面板以床位圖和優先清單列出哪幾床需要給建議，可匯入原本的 Excel 檔。高對比深藍配色，分頁式病歷卡。">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="../icon-180.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="CCU查房">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#11213a">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700&family=Inter+Tight:wght@500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff6f9,#1d151a);--card:light-dark(#ffffff,#2a1f26);--ink:light-dark(#2f2229,#f8ecf3);--mute:light-dark(#6b5864,#c6b2bf);--line:light-dark(#efdbe6,#46333f);--navy:light-dark(#b0508b,#d77bb5);--teal:light-dark(#9e4580,#f0a8d6);--tealbg:light-dark(#fbe7f2,#4a2540);--hi:light-dark(#b3261e,#ff8a80);--hibg:light-dark(#fde3e0,#4a221f);--mid:light-dark(#995a00,#ffc163);--midbg:light-dark(#fff0d2,#40301a);--inf:light-dark(#2a5a96,#9cc0ff);--infbg:light-dark(#e3edfa,#1d2b44);--chip:light-dark(#f8ebf2,#382a34);--on:light-dark(#ffe28c,#6b5600);--onink:light-dark(#3d2f00,#fff3c4);--sh:light-dark(0 8px 22px rgba(176,80,139,.11),0 8px 22px rgba(0,0,0,.35))}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Noto Sans TC","Inter Tight",system-ui,sans-serif;overflow-x:clip}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:3px solid var(--teal);outline-offset:2px}
+.btn{min-height:44px;padding:0 16px;border:1.5px solid var(--line);background:var(--card);border-radius:10px;font-weight:500}
+.btn.pri{background:var(--navy);border-color:light-dark(var(--navy),#5a7bb0);color:#fff}
+.btn.warn{color:var(--hi);border-color:var(--hi)}
+.btn.sm{min-height:36px;padding:0 12px;font-size:14px}
+pre,.scroll{overflow-x:auto}
+h1,h2,h3{margin:0;line-height:1.2}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body><div style="background:#5b3a8c;color:#fff;text-align:center;font-size:14px;padding:6px 10px">示範版：病人皆為虛構資料，你輸入的內容只存在自己的瀏覽器，不會上傳。</div>
+
+<style>
+header{background:var(--navy);color:#fff;padding:16px clamp(16px,3vw,36px);display:flex;align-items:center;gap:16px;flex-wrap:wrap}
+.logo{display:flex;align-items:center;gap:14px;flex:1 1 260px}
+.logo h1{font-size:26px;font-weight:700}
+.logo small{display:block;font:600 12px "Inter Tight";letter-spacing:.2em;color:#c9d4e2;margin-top:4px}
+.hact{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.hact .btn{background:transparent;color:#fff;border-color:#ffffff66}
+.wide{display:contents}.more{display:none;position:relative}.more summary{list-style:none;display:flex;align-items:center;background:transparent;color:#fff;border-color:#ffffff66}.more summary::-webkit-details-marker{display:none}
+.menu{position:absolute;right:0;top:calc(100% + 6px);background:var(--card);border:1.5px solid var(--line);border-radius:12px;padding:8px;display:grid;gap:6px;min-width:210px;z-index:40;box-shadow:0 10px 30px #0005}
+.menu .btn{color:var(--ink)!important;background:var(--card)!important;border-color:var(--line)!important;text-align:left}
+@media(max-width:1000px){.wide{display:none}.more{display:block}header{padding:10px 16px;gap:10px}.logo h1{font-size:21px}.logo small{display:none}.logo{flex:1 1 auto}.hact .btn{min-height:40px;padding:0 12px}}
+.banner{background:light-dark(#fff4c2,#2e2709);color:light-dark(#3d2f00,#ffe9a3);padding:9px clamp(16px,3vw,36px);font-size:14px;border-bottom:1.5px solid light-dark(#e7cf6a,#6b5a12)}
+</style>
+<header>
+  <div class="logo">
+    <svg width="48" height="48" viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="24" fill="#fbe3ef"/><path d="M14 25h5l3-7 4 13 3-8 2 2h3" fill="none" stroke="#b0508b" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/><path d="M24 36c-6-4-11-8-11-14a6 6 0 0 1 11-3 6 6 0 0 1 11 3c0 1-.2 2-.5 3" fill="none" stroke="#dda0c6" stroke-width="2" stroke-linecap="round"/></svg>
+    <div><h1>CCU 查房手札</h1><small>藥劑部 · CCU 臨床藥事查房</small></div>
+  </div>
+  <div class="hact">
+    <button class="btn" data-act="theme" id="themeBtn" aria-label="切換淺色／深色">外觀：自動</button>
+    <span class="wide"><button class="btn pri qx" data-act="dlBk">傳到 iPad</button><button class="btn" data-act="arcExp">匯出轉出病人</button><button class="btn" data-act="lockSet">🔒 App 鎖定</button><button class="btn" data-act="opts">醫師選單</button><button class="btn" data-act="imp">匯入 Excel</button><button class="btn" data-act="handAll">複製全病房摘要</button><button class="btn" data-act="io">備份／還原</button><button class="btn" data-act="wipe">清空病人</button><button class="btn" data-act="reset">重設示範</button></span>
+    <details class="more"><summary class="btn">更多 ▾</summary><div class="menu"><button class="btn qx" data-act="dlBk">傳到 iPad</button><button class="btn" data-act="arcExp">匯出轉出病人</button><button class="btn" data-act="lockSet">🔒 App 鎖定</button><button class="btn" data-act="opts">醫師選單設定</button><button class="btn" data-act="imp">匯入 Excel</button><button class="btn" data-act="handAll">複製全病房摘要</button><button class="btn" data-act="io">備份／還原</button><button class="btn" data-act="wipe">清空病人</button><button class="btn" data-act="reset">重設示範</button></div></details>
+  </div>
+</header>
+<div class="banner"><b id="sv"></b><b id="bk"></b> 資料只存在這台裝置的瀏覽器，不會上傳或跨裝置同步。姓名自動只留姓氏、病歷號只留末 4 碼；SBAR 與紀錄等自由文字請避免寫入可識別資訊。內建資料皆為虛構示範。</div>
+<input type="file" id="xf" accept=".xlsx,.xlsm,.xls" hidden>
+
+<style>
+.wrap{display:grid;grid-template-columns:248px minmax(0,1fr);min-height:calc(100vh - 130px)}
+aside{border-right:1.5px solid var(--line);padding:16px 12px;background:var(--bg);position:sticky;top:0;height:100vh;overflow-y:auto}
+.nav{display:grid;gap:2px}
+.nav button{display:flex;justify-content:space-between;align-items:center;gap:8px;text-align:left;border:0;background:none;border-radius:10px;padding:8px 10px;min-height:52px;color:var(--ink)}
+.nav button span small{display:block;color:var(--mute);font-size:12px;line-height:1.3}
+.nav button b{font-weight:500;font-size:16px}
+.nav button:hover{background:var(--chip)}
+.nav button[aria-current=true]{background:var(--tealbg);box-shadow:inset 4px 0 0 var(--teal)}.nav button[aria-current=true] b{color:var(--teal);font-weight:700}
+.nav .tag{font:700 13px "Inter Tight";border:1.5px solid var(--line);border-radius:99px;padding:0 8px;background:var(--card);white-space:nowrap}
+.nav .tag.h{background:var(--hi);border-color:var(--hi);color:var(--card)}
+.qh{display:flex;justify-content:space-between;align-items:center;margin:18px 4px 6px;font-size:13px;color:var(--mute);font-weight:700}
+.plist{display:grid;gap:2px}
+.pc{text-align:left;border:0;border-bottom:1px solid var(--line);background:none;padding:8px 10px;display:grid;grid-template-columns:auto 1fr auto;gap:8px;align-items:center;width:100%;min-height:44px}
+.pc[aria-current=true]{background:var(--tealbg);box-shadow:inset 4px 0 0 var(--teal)}
+.pc b{font:700 14px "Inter Tight";color:var(--teal)}
+.pc strong{font-size:15px;font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pc em{font-style:normal;display:flex;gap:4px}
+.badge{font-size:12px;padding:2px 8px;border-radius:99px;font-weight:700}
+.badge.h{background:var(--hi);color:var(--card)}.badge.m{background:var(--mid);color:var(--card)}.badge.ok{background:var(--tealbg);color:var(--teal)}
+.mainw{background:var(--card);min-width:0}
+.top{position:sticky;top:0;z-index:8;background:var(--card);border-bottom:1.5px solid var(--line);display:flex;gap:12px;align-items:center;padding:10px clamp(14px,3vw,40px);flex-wrap:wrap}
+#q{flex:1 1 260px;max-width:460px;min-height:44px;border:1.5px solid var(--line);border-radius:10px;padding:0 14px;background:var(--bg);font-size:16px}
+.top .meta{margin-left:auto;display:flex;gap:10px;align-items:center;flex-wrap:wrap;color:var(--mute);font-size:14px}
+main{padding:22px clamp(14px,3vw,40px) 60px;max-width:1320px}
+@media(max-width:1200px) and (min-width:901px){.wrap{grid-template-columns:220px minmax(0,1fr)}}
+@media(max-width:900px){.wrap{grid-template-columns:minmax(0,1fr)}aside{position:static;height:auto;border-right:0;border-bottom:1.5px solid var(--line);padding:6px 8px}
+.nav{display:flex;flex-wrap:wrap;overflow:visible;gap:4px}.nav button{flex:0 0 auto;min-height:44px;padding:6px 12px}.nav button span small{display:none}.nav button b{font-size:15px}
+.qh,.plist{display:none}main{padding:16px 14px 60px}}
+</style>
+<div class="wrap">
+<aside>
+  <nav class="nav" id="nav" aria-label="功能選單"></nav>
+  <div class="qh"><span>在床病人</span><button class="btn sm" data-act="newP" aria-label="新增病人">＋</button></div>
+  <div class="plist" id="plist"></div>
+</aside>
+<div class="mainw">
+  <div class="top"><input id="q" type="search" placeholder="搜尋床號、姓名、診斷、藥名…" aria-label="搜尋"><div class="meta" id="meta"></div></div>
+  <main id="main"></main>
+</div>
+</div>
+
+<style>
+.dh{display:flex;justify-content:space-between;align-items:flex-end;gap:16px;flex-wrap:wrap;margin-bottom:18px}
+.dh h2{font-size:clamp(28px,4vw,40px)}
+.dh p{margin:6px 0 0;color:var(--mute)}
+.kpi{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));margin:0 0 22px;border-top:2px solid var(--ink);border-bottom:1.5px solid var(--line)}
+.kpi div{border-left:1.5px solid var(--line);padding:12px 16px}.kpi div:first-child{border-left:0;padding-left:2px}
+.kpi dt{font-size:13px;color:var(--mute)}
+.kpi dd{margin:0;font:700 34px/1.1 "Inter Tight"}
+.kpi .r dd{color:var(--hi)}.kpi .a dd{color:var(--mid)}
+.beds{display:grid;grid-template-columns:repeat(auto-fill,minmax(112px,1fr));gap:8px;margin-bottom:24px}
+.bed{border-radius:12px;padding:10px 12px;min-height:84px;text-align:left;border:2px solid transparent;background:var(--chip);color:var(--mute)}
+.bed b{display:block;font:700 15px "Inter Tight"}
+.bed span{display:block;font-size:13px;line-height:1.35;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.bed.ok{background:var(--tealbg);color:var(--ink);border-color:var(--teal)}
+.bed.m{background:var(--midbg);color:var(--ink);border-color:var(--mid)}
+.bed.h{background:var(--hibg);color:var(--ink);border-color:var(--hi)}
+.legend{display:flex;gap:14px;flex-wrap:wrap;font-size:13px;color:var(--mute);margin:-14px 0 22px}
+.legend i{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:5px;vertical-align:-1px}
+.plst{display:grid;gap:0}
+table.lst th button{border:0;background:none;padding:0;min-height:32px;color:inherit;font:inherit;cursor:pointer}
+table.lst th button[aria-sort]::after{content:" ↕";opacity:.45}table.lst th button[aria-sort=ascending]::after{content:" ↑";opacity:1}table.lst th button[aria-sort=descending]::after{content:" ↓";opacity:1}
+table.lst tbody tr{cursor:pointer}table.lst tbody tr:hover{background:var(--bg)}
+td.n,th.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.seg2{display:inline-flex;background:var(--chip);border-radius:10px;padding:3px}.seg2 button{min-height:38px;border:0;background:none;border-radius:8px;padding:0 14px;color:var(--mute)}.seg2 button[aria-pressed=true]{background:var(--card);color:var(--ink);font-weight:700;box-shadow:0 1px 3px #0003}
+.pr{border-top:1.5px solid var(--line);padding:16px 2px 16px 16px;border-left:6px solid var(--line)}
+.pr.h{border-left-color:var(--hi)}.pr.m{border-left-color:var(--mid)}
+.prh{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;align-items:center;margin-bottom:10px}
+.prh h3{font-size:19px}.prh h3 small{font-weight:500;color:var(--mute);font-size:14px;margin-left:8px}
+.facts{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px}
+.fact{font-size:13px;background:var(--chip);border-radius:7px;padding:3px 9px;font-weight:500}
+.fact.d{background:var(--infbg);color:var(--inf)}
+h3.sec{font-size:19px;margin:28px 0 12px}
+.clear{display:flex;flex-wrap:wrap;gap:8px}
+.cls{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:12px}.cls>div{background:var(--bg);border-radius:12px;padding:10px 14px}.cls b{display:flex;justify-content:space-between;align-items:center;font-size:15px;color:var(--teal)}.cls ul{margin:6px 0 0;padding:0;list-style:none;font-size:14px}.cls li{padding:3px 0;border-top:1px solid var(--line)}.cls li span{color:var(--mute);font-size:13px}
+.drop{border:2px dashed var(--teal);border-radius:14px;padding:16px;background:var(--tealbg)}.drop:focus{outline:3px solid var(--teal)}
+table.rxt input,table.rxt select{min-height:38px;border:1.5px solid var(--line);border-radius:8px;padding:0 6px;background:var(--bg);font-size:15px;color:var(--ink)}table.rxt td{padding:4px}table.rxt input[type=checkbox]{width:22px;height:22px;min-height:0}
+.chk{display:flex;align-items:center;gap:8px;min-height:44px;font-size:15px;color:var(--ink)}.chk input{width:22px;height:22px}
+.catf{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:14px}.catf button{min-height:38px;padding:0 12px;border-radius:99px;border:1.5px solid var(--line);background:var(--card);font-size:14px}.catf button[aria-pressed=true]{background:var(--navy);border-color:var(--navy);color:#fff;font-weight:700}
+</style>
+
+<style>
+.phead{display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap;align-items:flex-start}
+.eyebrow{font:700 13px "Inter Tight";color:var(--teal);letter-spacing:.1em}
+.phead h2{font-size:clamp(26px,4vw,38px);margin:4px 0 6px}
+.sub{color:var(--mute);line-height:1.7}
+.pact{display:flex;gap:8px;flex-wrap:wrap}
+.tabs{display:flex;overflow-x:auto;gap:2px;border-bottom:2px solid var(--line);margin:20px 0;position:sticky;top:65px;z-index:5;background:var(--card);scrollbar-width:none}
+.tabs button{flex:none;min-height:48px;padding:0 14px;border:0;background:none;color:var(--mute);font-size:16px;border-bottom:4px solid transparent;margin-bottom:-2px;display:flex;align-items:center;gap:6px}
+.tabs button[aria-selected=true]{color:var(--ink);font-weight:700;border-color:var(--teal)}
+.dot{width:9px;height:9px;border-radius:50%;background:var(--hi)}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,380px),1fr));gap:30px;align-items:start}
+.card{border-top:2px solid var(--ink);padding:14px 2px 10px}
+.card+.card,.grid+.card,.card+.grid,.grid+.grid{margin-top:30px}
+.grid>.card{margin-top:0}
+.ch{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:12px;flex-wrap:wrap}
+.card h3{font-size:18px}
+.note{font-size:13px;color:var(--mute);margin:10px 0 0}
+.big{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}
+.big b{font:700 54px/1 "Inter Tight";color:var(--teal)}
+.big b.r{color:var(--hi)}
+.big span{color:var(--mute)}
+.calc{display:grid;grid-template-columns:repeat(auto-fit,minmax(112px,1fr));gap:10px;margin-top:16px}
+.calc div{background:var(--bg);border-radius:10px;padding:9px 12px}
+.calc dt{font-size:12px;color:var(--mute)}
+.calc dd{margin:0;font:700 19px "Inter Tight"}
+.qscr{display:flex;gap:8px;margin-top:14px;align-items:center;flex-wrap:wrap}
+.qscr input{width:120px;min-height:44px;border:1.5px solid var(--line);border-radius:10px;padding:0 12px;background:var(--bg);font-size:16px}
+.info{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:12px 18px;margin:0}
+.info dt{font-size:12px;color:var(--mute)}
+.info dd{margin:2px 0 0;font-weight:700}
+.sc{display:grid;gap:6px}
+.sc>div{display:grid;grid-template-columns:28px 1fr auto;gap:10px;align-items:center;font-size:15px;padding:4px 0;border-bottom:1px solid var(--line)}
+.sc .y{color:var(--teal);font-weight:700}.sc .n{color:var(--mute)}
+.sc span:last-child{font:700 15px "Inter Tight"}
+</style>
+
+<style>
+.al{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+.al li{border-radius:10px;padding:10px 12px;font-size:15px;display:grid;grid-template-columns:auto 1fr auto;gap:10px;align-items:start;border:1.5px solid transparent}
+.al i{font-style:normal;font-size:12px;font-weight:700;border-radius:6px;padding:2px 8px;margin-top:2px;white-space:nowrap}
+.al .high{background:var(--hibg);border-color:var(--hi)}.al .high i{background:var(--hi);color:var(--card)}
+.al .mid{background:var(--midbg);border-color:var(--mid)}.al .mid i{background:var(--mid);color:var(--card)}
+.al .info{background:var(--infbg)}.al .info i{background:var(--inf);color:var(--card)}
+.al li.done{background:var(--chip);border-color:transparent;color:var(--mute)}.al li.done i{background:var(--mute)}.al li.done span{text-decoration:line-through}
+.al .cat{display:inline-block;font-size:12px;font-weight:700;background:var(--card);border:1px solid var(--line);border-radius:6px;padding:0 6px;margin-right:6px;text-decoration:none}
+.al button{border:1.5px solid var(--line);background:var(--card);border-radius:8px;min-height:34px;padding:0 10px;font-size:13px;white-space:nowrap}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chipw{display:inline-flex;align-items:center;border-radius:9px;border:1.5px solid var(--line);background:var(--card);overflow:hidden}
+.chipw button{border:0;background:none;min-height:40px;padding:0 12px;font-size:15px;color:var(--mute)}
+.chipw.on{background:var(--on);border-color:light-dark(#c9a400,#e0c040);color:var(--onink)}
+.chipw.on button{color:var(--onink);font-weight:700}
+.chipw input{width:7ch;border:0;border-left:1.5px solid #c9a40088;background:light-dark(#ffffff66,#00000033);min-height:40px;padding:0 6px;font-size:14px;color:var(--onink)}
+.chipw .x{padding:0 8px;font-size:16px}
+textarea.big{width:100%;min-height:220px;border:1.5px solid var(--line);border-radius:12px;padding:14px;background:var(--bg);font-size:16px;line-height:1.7;resize:vertical}
+pre.ho{white-space:pre-wrap;background:var(--bg);border-radius:12px;padding:16px;font:15px/1.7 "Noto Sans TC";margin:0}
+</style>
+
+<style>
+table{width:100%;border-collapse:collapse;font-size:15px}
+th{text-align:left;font-weight:700;color:var(--mute);font-size:13px;padding:8px 10px;border-bottom:2px solid var(--line);white-space:nowrap}
+td{padding:9px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+td.act{white-space:nowrap;text-align:right}
+td.act button{border:0;background:none;color:var(--teal);min-height:36px;padding:0 8px;font-weight:500}
+tr.off td{color:var(--mute)}
+.pill{font-size:12px;padding:2px 8px;border-radius:99px;background:var(--chip);white-space:nowrap;font-weight:700}
+.pill.t{background:var(--tealbg);color:var(--teal)}.pill.h{background:var(--hibg);color:var(--hi)}.pill.m{background:var(--midbg);color:var(--mid)}
+table.flow{min-width:560px}
+table.flow th:first-child,table.flow td:first-child{position:sticky;left:0;background:var(--card);font-weight:700;color:var(--ink);z-index:1}
+table.flow td{padding:3px}
+table.flow input{width:100%;min-width:70px;min-height:38px;border:1px solid transparent;border-radius:6px;background:var(--bg);padding:0 8px;font-size:15px;text-align:center}
+table.flow input:focus{border-color:var(--teal)}
+table.flow input.ab{color:var(--hi);font-weight:700;background:var(--hibg)}
+.pinfo{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:8px;margin:10px 0 4px;width:100%}
+.pt{border-radius:12px;padding:8px 12px;border-left:5px solid var(--line);background:var(--chip)}
+.pt.w2{grid-column:span 2}
+.ptl{font-size:12px;font-weight:700;letter-spacing:.04em;opacity:.85}
+.ptv{font-size:17px;font-weight:700;color:var(--ink);line-height:1.35;margin-top:1px}
+.pts{font-size:13px;color:var(--ink);opacity:.75;margin-top:2px}
+.pt-n{border-color:var(--mute)}.pt-n .ptl{color:var(--mute)}
+.pt-t{background:var(--tealbg);border-color:var(--teal)}.pt-t .ptl{color:var(--teal)}
+.pt-p{background:var(--tealbg);border-color:var(--navy)}.pt-p .ptl{color:var(--navy)}
+.pt-i{background:var(--infbg);border-color:var(--inf)}.pt-i .ptl{color:var(--inf)}
+.pt-m{background:var(--midbg);border-color:var(--mid)}.pt-m .ptl{color:var(--mid)}
+.pt-hi{background:var(--hibg);border-color:var(--hi)}.pt-hi .ptl,.pt-hi .ptv{color:var(--hi)}
+.pt-ok{background:light-dark(#e3f4ea,#1c3326);border-color:light-dark(#2e7d4f,#7fd1a0)}.pt-ok .ptl{color:light-dark(#2e7d4f,#7fd1a0)}
+.dv{display:inline-block;background:var(--card);border:1px solid var(--line);border-radius:999px;padding:1px 10px;margin:2px 4px 2px 0;font-size:15px}.dv small{color:var(--mute);font-weight:500}
+.phead>div:first-child{flex:1 1 100%}
+@media (max-width:560px){.pt.w2{grid-column:span 1}}
+pre.ho mark{background:var(--midbg);color:var(--mid);font-weight:700;border-radius:4px;padding:0 2px}
+.flow input.ab.lo{color:var(--inf);background:var(--infbg)}
+table.flow th button{border:0;background:none;color:var(--mute);min-width:28px;min-height:28px}
+details.add{margin-top:12px}
+details.add summary{display:inline-flex;align-items:center;min-height:44px;padding:0 14px;border:1.5px dashed var(--teal);border-radius:10px;cursor:pointer;color:var(--teal);font-weight:700;list-style:none}
+.fg{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin-top:12px}
+.fg label{display:grid;gap:4px;font-size:13px;color:var(--mute);font-weight:500}
+.fg label.w,.fg .w{grid-column:1/-1}
+.fg input,.fg select,.fg textarea{min-height:44px;border:1.5px solid var(--line);border-radius:10px;padding:8px 12px;background:var(--bg);font-size:16px;color:var(--ink)}
+.fg textarea{min-height:100px;resize:vertical}
+.fbar{display:flex;gap:8px;justify-content:flex-end;margin-top:14px;grid-column:1/-1}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:6.5em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:6em;margin-inline-start:-6.5em;white-space:normal;color:var(--mute)}.stack td:empty{display:none}.stack td.act{padding-inline-start:0;text-align:start}}
+.ov{position:fixed;inset:0;background:#000a;display:grid;place-items:center;padding:16px;z-index:20}
+.ov[hidden]{display:none}
+.modal{background:var(--card);border-radius:18px;padding:24px;width:min(980px,100%);max-height:90vh;overflow:auto}
+.modal h3{font-size:21px}
+.toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--navy);color:#fff;border-radius:12px;padding:10px 10px 10px 18px;display:flex;gap:12px;align-items:center;z-index:30;box-shadow:0 6px 20px #0006;max-width:calc(100% - 32px)}
+.toast[hidden]{display:none}
+.toast button{background:#ffffff26;border:0;color:#fff;border-radius:8px;min-height:36px;padding:0 12px}
+</style>
+<div class="ov" id="ov" hidden><form class="modal" id="mf"></form></div>
+<div class="toast" id="toast" hidden><span id="tmsg"></span><button id="tundo" type="button">復原</button></div>
+
+
+<style>
+/* 暖色圓角風格 */
+body{background:var(--bg) radial-gradient(circle,light-dark(#f2d3e3,#33242d) 1px,transparent 1.3px) 0 0/22px 22px}
+header{background:var(--card);color:var(--ink);border-bottom:1px solid var(--line);box-shadow:var(--sh)}
+.logo small{color:var(--mute);letter-spacing:0;font:500 14px "Noto Sans TC"}
+.hact .btn,.more summary{background:var(--card);color:var(--teal);border-color:light-dark(#e9bdd6,#6b3d5a)}
+.btn{border-radius:999px;border-width:1.5px}
+.btn.pri,.more .btn.pri{background:linear-gradient(135deg,light-dark(#d585b8,#d98abd),light-dark(#a8468a,#b5528f));border-color:transparent;color:#fff;box-shadow:0 6px 14px rgba(168,70,138,.28)}
+.btn.warn{color:var(--hi);border-color:light-dark(#f0b6b0,#7a3b36)}
+.banner{border-radius:0}
+.wrap{gap:20px;padding:20px clamp(12px,2vw,24px);grid-template-columns:270px minmax(0,1fr)}
+aside{background:var(--card);border:1px solid var(--line);border-radius:24px;box-shadow:var(--sh);padding:14px 12px;top:16px;height:auto;max-height:calc(100vh - 32px)}
+.nav button{border-radius:16px;min-height:54px;padding:8px 10px;justify-content:flex-start}
+.nav button .ic{flex:none;width:38px;height:38px;border-radius:50%;display:grid;place-items:center}
+.nav button .ic svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.nav button>span:nth-child(2){flex:1}
+.nav button[aria-current=true]{background:var(--tealbg);box-shadow:none}.nav button[aria-current=true] b{color:var(--teal)}
+.nav .tag{border-radius:99px;border-color:var(--line)}
+.qh{border-top:1px dashed var(--line);padding-top:14px}
+.pc{border-radius:12px;border-bottom:0}.pc:hover{background:var(--chip)}.pc[aria-current=true]{box-shadow:none}
+.mainw{background:transparent}
+.top{background:light-dark(rgba(255,246,249,.92),rgba(29,21,26,.92));backdrop-filter:blur(8px);border:0;padding:4px 2px 12px;border-radius:0}
+#q{border-radius:999px;background:var(--card);box-shadow:var(--sh);border-color:var(--line);padding:0 20px}
+main{padding:6px 2px 60px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:24px;box-shadow:var(--sh);padding:20px 22px}
+.card+.card,.grid+.card,.card+.grid,.grid+.grid{margin-top:18px}
+.grid{gap:18px}
+.kpi{border:0;gap:12px}.kpi div{background:var(--card);border:1px solid var(--line);border-radius:20px;box-shadow:var(--sh);padding:14px 16px}.kpi div:first-child{padding-left:16px;border-left:1px solid var(--line)}
+.kpi dd{font-family:"Inter Tight","Noto Sans TC"}
+.pr{background:var(--card);border:1px solid var(--line);border-left:6px solid var(--line);border-radius:22px;box-shadow:var(--sh);padding:16px 18px}
+.plst{gap:14px}
+.dialbox{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 12px;align-items:center;background:var(--hibg);border:2px solid var(--hi);border-radius:18px;padding:12px 16px;margin-bottom:14px}
+.dialbox>div{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap}.dialbox .dk{font:800 30px/1.1 "Inter Tight","Noto Sans TC";color:var(--hi)}.dialbox .ds{font:700 22px "Inter Tight";color:var(--ink)}
+.dialbox p{grid-column:1;margin:2px 0 0;font-size:15px;font-weight:500}.dialbox small{grid-column:1;color:var(--mute);font-size:12.5px}.dialbox button{grid-row:1/span 3;grid-column:2}
+.dialbox.off{background:var(--bg);border:1.5px dashed var(--line)}.dialbox.off b{color:var(--mute);font-size:16px}
+#vchart svg{display:block;width:100%;height:auto;margin-bottom:10px}.vt{font:700 14px 'Noto Sans TC';fill:var(--ink)}.vax{font:12px 'Inter Tight','Noto Sans TC';fill:var(--mute)}.vv{font:600 11.5px 'Inter Tight'}.vl{font:700 12px 'Inter Tight'}.vgrid{stroke:var(--line)}.vref{stroke:var(--hi);stroke-dasharray:5 4;opacity:.6}.vband{fill:var(--tealbg);opacity:.7}
+.bed .bdx{font-size:12px;color:var(--mute);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.mdx{display:inline-block;max-width:340px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;vertical-align:bottom}
+table.lst td.mdxc{white-space:normal}
+ol.adx{margin:6px 0 14px;padding-left:22px}ol.adx>li{margin:6px 0;line-height:1.5}ol.adx ul{margin:4px 0 0;padding-left:18px;color:var(--mute);font-size:14px}
+details.hist{border-top:1px solid var(--line);padding:6px 0}details.hist summary{cursor:pointer;min-height:44px;display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.dxc{display:grid;text-align:left;border:1.5px solid var(--line);background:var(--card);border-radius:16px;padding:8px 14px;min-height:44px;gap:0}.dxc b{color:var(--teal)}.dxc span{font-size:13px;font-weight:700}.dxc small{color:var(--mute);font-size:12px}.dxc:hover{border-color:var(--teal)}.dxc.dyn{border-style:dashed}.dxc.dyn b{color:var(--ink)}
+.grid>.card{margin-top:0}
+.bed{border-radius:18px}
+.bed.ok{background:light-dark(#e4f3e9,#1f3327);border-color:light-dark(#3d8a5a,#6fcf97)}
+.kpi{grid-template-columns:repeat(auto-fit,minmax(105px,1fr))}
+.hero{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:16px;background:linear-gradient(120deg,light-dark(#fbe3f0,#3d2434),light-dark(#fff5fa,#2b1f27) 55%,light-dark(#ebe5fb,#25213a));border-radius:28px;padding:24px 28px;margin-bottom:18px;border:1px solid var(--line);box-shadow:var(--sh)}
+.hero .eyebrow{color:var(--teal);letter-spacing:.04em}
+.hero h2{font-size:clamp(26px,3.6vw,38px);margin:6px 0}
+.hero p{margin:0;color:var(--mute)}
+.hero svg{width:clamp(110px,16vw,170px);height:auto}.hero .hc{fill:light-dark(#fff,#33271f)}
+@media(max-width:640px){.hero{grid-template-columns:1fr}.hero svg{display:none}}
+.tabs{background:light-dark(rgba(255,246,249,.94),rgba(29,21,26,.94));backdrop-filter:blur(8px);border-bottom:0;top:60px;gap:8px;padding:8px 2px 10px;margin:16px 0 12px}
+.tabs button{border:1.5px solid var(--line);border-radius:999px;background:var(--card);color:var(--ink);min-height:44px;padding:0 18px;margin:0;font-size:15px;box-shadow:0 2px 6px rgba(176,80,139,.06)}
+.tabs{flex-wrap:wrap;overflow:visible}
+.tabs button{flex:0 0 auto}
+.tabs button:hover{border-color:light-dark(#e2b3cf,#6b3d5a)}
+.tabs button[aria-selected=true]{background:linear-gradient(135deg,light-dark(#d585b8,#d98abd),light-dark(#a8468a,#b5528f));border-color:transparent;color:#fff;font-weight:700;box-shadow:0 6px 14px rgba(168,70,138,.28)}
+.tabs button[aria-selected=true] .dot{background:#fff;box-shadow:0 0 0 2px var(--hi)}
+.calc div,.sp{border-radius:14px}
+.al li{border-radius:14px}
+.catf button[aria-pressed=true],.seg2 button[aria-pressed=true]{background:var(--teal);border-color:var(--teal);color:#fff}
+.seg2 button[aria-pressed=true]{color:#fff}
+.modal{border-radius:26px}
+.chipw{border-radius:999px}
+details.add summary{border-radius:999px}
+.dh h2{font-size:clamp(24px,3.4vw,34px)}
+.eyebrow{font-family:"Noto Sans TC";letter-spacing:.06em}
+table.lst tbody tr:hover{background:var(--chip)}
+.fact{border-radius:99px;padding:3px 10px}
+table.lst td{white-space:nowrap}
+@media(max-width:1200px) and (min-width:901px){.wrap{grid-template-columns:230px minmax(0,1fr)}}
+@media(max-width:900px){.wrap{grid-template-columns:minmax(0,1fr);padding:10px;gap:10px}aside{position:static;max-height:none;border-radius:18px;padding:6px}.nav button{min-height:46px}.nav button .ic{width:30px;height:30px}.top{padding:2px 0 10px}}
+</style>
+<script>
+{
+const KEY='ccu-demo-v1';
+const pad=n=>String(n).padStart(2,'0');
+const ymd=d=>d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());
+const dd=n=>{const d=new Date();d.setDate(d.getDate()+n);return ymd(d)};
+const TODAY=ymd(new Date());
+const pd=s=>{const [y,m,d]=String(s).split('-').map(Number);return new Date(y,m-1,d)};
+const days=s=>s?Math.round((pd(TODAY)-pd(s))/864e5):null;
+const md=s=>s?s.slice(5).replace('-','/'):'';
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const $=id=>document.getElementById(id);
+const f0=(v,n=0)=>v==null||!isFinite(v)?'—':(+v).toFixed(n);
+const num=v=>{const x=parseFloat(v);return isFinite(x)?x:null};
+
+const BEDS=['CCU-01','CCU-02','CCU-03','CCU-05','CCU-06','CCU-07','CCU-08','CCU-09','CCU-10','CCU-11','CCU-12','CCU-13','CCU-15','CCU-16','CCU-17','CCU-18','CCU-19','CCU-20','CCU-21','CCU-22'];
+const DEV=['VA-ECMO','VV-ECMO','IABP','NG','Foley','CVC','Endo','A-line','HD','SLED','CVVH','PD','TTM','Tracheo'];
+const DX=['NSTEMI','STEMI','HFrEF','HFpEF','A-Fib','CAD','HTN','高血脂','DM','Stroke/TIA','CKD','ESRD','Cardiogenic shock','OHCA / IHCA','AVB','SSS, TPM','GERD','血便','UTI','血尿','COPD','Asthma','PAOD','BPH','抽菸/酗酒','Dementia'];
+const FLOW=[['uo','U/O'],['io','I/O'],['stool','Stool'],['cr','SCR',null,1.3],['hb','Hb',11.1,17],['plt','PLT',130,400],['crp','CRP',null,1],['inr','INR',0.9,1.2],['ca','Ca',8.6,10.3],['p','P',2.7,4.5],['na','Na',135,147],['k','K',3.5,4.9],['mg','Mg',1.6,2.6],['bs','BS 血糖',70,180],['alt','ALT',null,40],['ast','AST',null,40],['t','T',36.5,37],['hr','HR',50,110],['bp','BP'],['bw','BW 體重（每週）']];
+const FL=Object.fromEntries(FLOW.map(r=>[r[0],r]));
+const flowRows=()=>[...FLOW,...(((typeof db!=='undefined'&&db&&db.opts&&db.opts.flowx)||[]).map(x=>[x.k,x.l,x.lo===''||x.lo==null?null:+x.lo,x.hi===''||x.hi==null?null:+x.hi,true]))];
+const flr=k=>FL[k]||flowRows().find(r=>r[0]===k);
+const abn=(k,v)=>{const r=flr(k),x=num(v);if(!r||x==null)return '';return r[2]!=null&&x<r[2]?'lo':r[3]!=null&&x>r[3]?'hi':''};
+const chipsOf=(list,on={})=>list.map(t=>({t,on:!!on[t],note:on[t]&&on[t]!==true?on[t]:''}));
+const CSUR=['歐陽','司馬','上官','諸葛','東方','皇甫','尉遲','公孫','慕容','長孫','令狐','司徒','夏侯','端木','鍾離','宇文','張簡','范姜','張廖','簡廖'];
+function maskName(n){const s=String(n||'').trim();if(!s||/示範|代稱|未命名/.test(s)||/[○Ｏ]/.test(s))return s;const ch=[...s];if(!/[\u3400-\u9fff\ue000-\uf8ff]/.test(ch[0]))return ch[0].toUpperCase()+'.';const k=CSUR.some(x=>s.startsWith(x))?2:1;return ch.slice(0,k).join('')+'○'.repeat(Math.max(1,ch.length-k))}
+function maskChart(c){const s=String(c||'').trim();if(s.length<=4||/^[＊*]/.test(s)||/demo/i.test(s))return s;return '＊＊'+s.slice(-4)}
+const DEPTS=['胸腔科','心外科','整外','外科','內科'];
+function maskStaff(n){const s=String(n||'').trim();if(!s||/[科外]$|示範|○/.test(s))return s;const m=s.match(/^((?:R\d|PGY\d?|NP|CR|VS|Intern|實習)\s*)(.+)$/i);const pre=m?m[1]:'',body=m?m[2]:s;if(!/[\u3400-\u9fff\ue000-\uf8ff]/.test(body[0]))return pre+body;return pre+maskName(body)}
+/* 同姓者加註名字第一字：陳家豪→陳○○（家） */
+function staffMap(raws){const M={},G={};const split=r=>{const s=String(r||'').trim();const m=s.match(/^((?:R\d|PGY\d?|NP|CR|VS|Intern|實習)\s*)(.+)$/i);return {pre:m?m[1]:'',body:m?m[2]:s,s}};
+ for(const r of new Set(raws.map(x=>String(x||'').trim()).filter(Boolean))){const v=maskStaff(r);(G[v]=G[v]||[]).push(r)}
+ for(const [v,rs] of Object.entries(G)){if(rs.length<2||/○.*（/.test(v)){rs.forEach(r=>M[r]=v);continue}
+  for(const r of rs){const {body}=split(r);const k=CSUR.some(x=>body.startsWith(x))?2:1;const giv=[...body].slice(k);let n=1,tag=giv.slice(0,n).join('');while(n<giv.length&&rs.filter(o=>o!==r).some(o=>{const b=split(o).body;const kk=CSUR.some(x=>b.startsWith(x))?2:1;return [...b].slice(kk,kk+n).join('')===tag})){n++;tag=giv.slice(0,n).join('')}M[r]=tag?`${v}（${tag}）`:v}}
+ return M}
+function addOpts(k,list){db.opts=db.opts||{};let cur=db.opts[k]||[];const M=staffMap(list);for(const raw of list){const v=M[String(raw||'').trim()]||maskStaff(raw);if(!v||DEPTS.includes(v))continue;const base=v.replace(/（[^）]*）$/,'');if(base!==v)cur=cur.filter(x=>x!==base);if(cur.includes(v))continue;cur.push(v)}db.opts[k]=cur;return M}
+const arrify=o=>Array.isArray(o)?o:(o&&(o.date||o.ef||o.text||o.lm||o.lad||o.lcx||o.rca)?[o]:[]);
+const maskP=p=>{p.name=maskName(p.name);p.chart=maskChart(p.chart);p.dr=maskStaff(p.dr);p.resident=maskStaff(p.resident);p.echo=arrify(p.echo);p.cag=arrify(p.cag);if(!Array.isArray(p.sbarLog))p.sbarLog=p.sbar?[{date:'',text:p.sbar}]:[];if(Array.isArray(p.dev)&&!p.dev.some(x=>/^pd\b/i.test(x.t))){const i=p.dev.findIndex(x=>/cvvh/i.test(x.t));p.dev.splice(i>=0?i+1:p.dev.length,0,{t:'PD',on:false,note:''})};return p};
+const RATE=[0.2,0.6,2.2,3.2,4.8,7.2,9.7,11.2,10.8,12.2];
+
+const S={
+ meds:{title:'用藥',fields:[{k:'start',l:'開始',t:'date'},{k:'end',l:'結束',t:'date'},{k:'name',l:'藥名'},{k:'dose',l:'劑量'},{k:'route',l:'途徑'},{k:'freq',l:'頻次'},{k:'cls',l:'分類（空白＝自動）',t:'sel',o:['','抗凝／抗血小板','心衰竭／降壓','抗心律不整','升壓／強心','降血脂','降血糖（含 SGLT2i）','腸胃','神經／鎮靜止痛','電解質／輸液','呼吸','內分泌／類固醇','其他']}]},
+ abx:{title:'抗生素',fields:[{k:'start',l:'開始',t:'date'},{k:'end',l:'結束',t:'date'},{k:'name',l:'抗生素'},{k:'dose',l:'劑量'},{k:'freq',l:'頻次'},{k:'ind',l:'適應症'}]},
+ cx:{title:'培養',fields:[{k:'date',l:'日期',t:'date'},{k:'src',l:'檢體'},{k:'org',l:'菌種 / 結果'},{k:'sens',l:'藥敏（例：Vanco S, Oxacillin R）'}]},
+ tdm:{title:'TDM',fields:[{k:'date',l:'日期',t:'date'},{k:'med',l:'藥品'},{k:'level',l:'濃度'}]},
+ slab:{title:'不定期檢驗',fields:[{k:'date',l:'日期',t:'date'},{k:'ldl',l:'LDL (mg/dL)',t:'num'},{k:'a1c',l:'HbA1c (%)',t:'num'},{k:'ua',l:'Uric acid (mg/dL)',t:'num'},{k:'note',l:'備註'}]},
+ home:{title:'HomeMed',fields:[{k:'name',l:'藥名'},{k:'dose',l:'劑量'},{k:'route',l:'途徑'},{k:'freq',l:'頻次'},{k:'plan',l:'住院處置',t:'sel',o:['續用','暫停','停用','調整','待評估']},{k:'note',l:'備註'}]},
+ echo:{title:'Echocardiography',fields:[{k:'date',l:'日期',t:'date'},{k:'ef',l:'LVEF (%)',t:'num'},{k:'text',l:'結果',t:'area'}]},
+ cag:{title:'CAG',fields:[{k:'date',l:'日期',t:'date'},{k:'text',l:'CAG 報告／說明',t:'area'}]},
+ exam:{title:'其他檢查報告',fields:[{k:'date',l:'日期',t:'date'},{k:'type',l:'檢查項目（可自行輸入）',t:'list',o:['胃鏡 EGD','大腸鏡 Colonoscopy','EEG','Brain CT','Chest CT','Abdominal CT','CTA','MRI','CXR','腹部超音波','腎臟超音波','頸動脈超音波','下肢血管超音波','ECG','Holter','PFT','Bone marrow','病理報告']},{k:'text',l:'結果',t:'area'}]},
+ notes:{title:'藥師紀錄',fields:[{k:'date',l:'日期',t:'date'},{k:'text',l:'內容 / 建議',t:'area'}]}
+};
+
+function blank(){return {id:'p'+Date.now()+Math.random().toString(36).slice(2,6),status:'active',bed:'',chart:'',name:'',sex:'男',birth:'',doa:TODAY,ccuIn:TODAY,discharge:'',ht:'',bw:'',allergy:'',resident:'',dr:'',dev:chipsOf(DEV),dx:chipsOf(DX),sbar:'',echo:[],cag:[],flow:{dates:[],v:{}},meds:[],abx:[],cx:[],tdm:[],home:[],slab:[],exam:[],notes:[],ack:{},seen:''}}
+function fl(dates,rows){const v={};for(const [k,arr] of Object.entries(rows)){v[k]={};arr.forEach((x,i)=>{if(x!==''&&x!=null)v[k][dates[i]]=String(x)})}return {dates,v}}
+function seed(){
+ const A=Object.assign(blank(),{id:'d1',dialysis:{mode:'CVVH',qb:'150',eff:'1400',uf:'80',anti:'Heparin',since:dd(-6),note:''},bed:'CCU-01',chart:'DEMO-001',name:'示範個案 A',sex:'女',birth:'1948-03-02',doa:dd(-14),ht:158,bw:55,allergy:'無已知藥物過敏（示範）',resident:'住院醫師（示範）',dr:'主治（示範）',
+  dev:chipsOf(DEV,{CVC:true,'A-line':true,Endo:md(dd(-6)),CVVH:md(dd(-6)),Foley:true}),dx:chipsOf(DX,{NSTEMI:true,HFrEF:true,'A-Fib':true,HTN:true,DM:'A1c 7.2',ESRD:true,'Cardiogenic shock':'SCAI C'}),
+  sbar:'S: 低血壓數天，急診轉入 CCU（示範）\nB: 女性，ESRD 規則 HD，DM，HTN\nA: Cardiogenic shock，疑 NSTEMI 併 severe AS；bedside echo LVEF 25–35%\nR: Levophed、CVVH 維持血行動力；DAPT + heparin；安排 CAG',
+  echo:{date:dd(-12),ef:27,text:'LVEF 27%，anterior/lateral wall akinesia；calcified AV with severe AS'},cag:{date:dd(-6),text:'POBA + BMS ×2 to LCX-p、LAD-os',lm:'',lad:'90%',lcx:'85%',rca:'—'},
+  flow:fl([dd(-6),dd(-3),dd(-2),dd(-1)],{uo:[50,'',30,20],io:[930,812,-1378,-30],stool:['11/2210','7/550','8/800','4/450'],cr:[2.9,2.4,2.2,2.3],hb:[10.4,'',10.2,9.1],alt:[1563,'',210,150],ldl:[88,'','',''],plt:[110,'',85,52],ca:['','',10.7,9.8],na:['','',142,''],k:['','',3.7,4.1],mg:['','',2.2,''],t:[38.5,'',38.6,37.4],hr:[112,96,88,79],bp:['86/48','98/52','108/50','116/46'],bs:[245,186,162,148],bw:[57.5,'','',55]}),
+  meds:[{start:dd(-14),end:'',name:'Aspirin',dose:'100 mg',freq:'QD'},{start:dd(-14),end:'',name:'Plavix',dose:'75 mg',freq:'QD'},{start:dd(-14),end:'',name:'Heparin',dose:'pump',freq:'aPTT 調整'},{start:dd(-6),end:'',name:'Simdax',dose:'0.05 mcg/kg/min',freq:'pump'},{start:dd(-12),end:'',name:'Atorvastatin',dose:'20 mg',freq:'HS'}],
+  abx:[{start:dd(-13),end:'',name:'Targocid',dose:'400 mg',freq:'QD',ind:'GPC bacteremia'},{start:dd(-6),end:'',name:'Mepem',dose:'1000 mg',freq:'q8h',ind:'septic shock'},{start:dd(-11),end:dd(-6),name:'Cefepime',dose:'1000 mg',freq:'qd',ind:''}],
+  cx:[{date:dd(-13),src:'B/C',org:'GPC'},{date:dd(-12),src:'B/C',org:'Staphylococcus epidermidis'}],tdm:[],
+  home:[{name:'Exforge',dose:'1#',freq:'QD',plan:'暫停',note:'低血壓'}],
+  notes:[{date:dd(-2),text:'腹瀉改善，WBC、T-bil 上升；CVVH 中，keep current ABX dose。'}]});
+ const B=Object.assign(blank(),{id:'d2',bed:'CCU-02',chart:'DEMO-002',name:'示範個案 B',sex:'男',birth:'1944-09-10',doa:dd(-9),ht:165,bw:54,allergy:'海鮮（示範）',
+  dev:chipsOf(DEV,{NG:md(dd(-8)),Foley:true,'A-line':true}),dx:chipsOf(DX,{STEMI:true,HFrEF:true,'A-Fib':true,HTN:true,CKD:'3',COPD:true}),
+  sbar:'S: 喘 2 天，STEMI s/p PCI（示範）\nB: 男性，CKD 3、COPD、AF\nA: STEMI、ADHFrEF（LVEF 23%）、paroxysmal AF\nR: 控制心跳、抗凝、利尿',
+  echo:{date:dd(-8),ef:23,text:'Eccentric LVH，LVEF 23%，multi-vessel RWMA'},cag:{date:dd(-8),text:'DES ×1 to d-LAD',lm:'',lad:'90%',lcx:'',rca:''},
+  flow:fl([dd(-3),dd(-2),dd(-1)],{uo:[1450,1200,1100],cr:[1.3,1.4,1.4],hb:[11.6,11.2,11],plt:[210,205,199],na:[137,'',136],k:[4.3,'',3.3],mg:[2.0,'',1.7],hr:[118,105,96],bp:['162/70','155/65','138/70'],bs:[132,'',118]}),
+  meds:[{start:dd(-8),end:'',name:'Eliquis (apixaban)',dose:'5 mg',freq:'BID'},{start:dd(-8),end:'',name:'Plavix',dose:'75 mg',freq:'QD'},{start:dd(-6),end:'',name:'Cordarone (amiodarone)',dose:'200 mg',freq:'TID'},{start:dd(-7),end:'',name:'Lanoxin (digoxin)',dose:'0.125 mg',freq:'QD'},{start:dd(-9),end:'',name:'Lasix',dose:'40 mg IV',freq:'QD'},{start:dd(-8),end:'',name:'Pantoloc',dose:'40 mg',freq:'QD'}],
+  abx:[],home:[{name:'Diovan',dose:'1#',freq:'BID',plan:'續用',note:''}],notes:[]});
+ const C=Object.assign(blank(),{id:'d3',bed:'CCU-03',chart:'DEMO-003',name:'示範個案 C',sex:'男',birth:'1962-05-01',doa:dd(-4),ht:170,bw:81,
+  dev:chipsOf(DEV,{CVC:true,'A-line':true,Foley:true}),dx:chipsOf(DX,{HFpEF:'severe TR','A-Fib':true,CAD:'s/p CABG',UTI:'Pseudomonas',CKD:true}),
+  sbar:'S: 漸進性喘、下肢水腫、寡尿（示範）\nB: HFpEF、chronic AF、CAD s/p CABG、ICD\nA: 心腎症候群 AKI；Pseudomonas UTI\nR: 利尿脫水、Fortum',
+  flow:fl([dd(-3),dd(-1)],{cr:[2.8,3.2],k:[4.6,5.6],na:[133,131],hb:[12.8,12.5],plt:[180,172],t:[37.2,38.2]}),
+  meds:[{start:dd(-4),end:'',name:'Dopamine',dose:'6 mcg/kg/min',freq:'pump'},{start:dd(-4),end:'',name:'Aldactone',dose:'25 mg',freq:'QD'},{start:dd(-4),end:'',name:'Xarelto',dose:'20 mg',freq:'QD'},{start:dd(-2),end:'',name:'Rifampin',dose:'600 mg',freq:'QD'}],
+  abx:[{start:dd(-4),end:'',name:'Fortum',dose:'2000 mg',freq:'q8h',ind:'Pseudomonas UTI'}],cx:[{date:dd(-5),src:'U/C',org:'Pseudomonas aeruginosa'}],notes:[]});
+ const D=Object.assign(blank(),{id:'d4',bed:'CCU-05',chart:'DEMO-005',name:'示範個案 D',sex:'女',birth:'1945-02-20',doa:dd(-8),ht:156,bw:67,
+  dev:chipsOf(DEV,{Foley:true}),dx:chipsOf(DX,{AVB:'complete','SSS, TPM':true,HTN:true,DM:'A1c 7.6',CKD:'3','高血脂':'LDL 52'}),
+  sbar:'S: 昏厥，complete AV block s/p TPM；ICH 併 status epilepticus（示範）\nB: DM、HTN、高血脂\nA: SDH、SAH，CAG hold；AKI on CKD\nR: Levetiracetam、cefazolin 預防性',
+  echo:{date:dd(-6),ef:67,text:'Preserved LVEF'},flow:fl([dd(-2),dd(-1)],{cr:[1.3,1.26],k:[3.9,4.0],na:[139,140],hb:[11.9,11.8],plt:[230,224]}),
+  meds:[{start:dd(-6),end:'',name:'Keppra (levetiracetam)',dose:'1000 mg',freq:'q12h'},{start:dd(-6),end:'',name:'Depakine',dose:'500 mg',freq:'q12h'}],
+  abx:[{start:dd(-6),end:'',name:'Mepem',dose:'500 mg',freq:'q12h',ind:'吸入性肺炎'}],tdm:[{date:dd(-2),med:'Valproic acid',level:'62'}],notes:[{date:dd(-1),text:'已拔管，意識清楚。'}]});
+ const E=Object.assign(blank(),{id:'d5',bed:'CCU-08',chart:'DEMO-008',name:'示範個案 E',status:'archived',discharge:dd(-3),sex:'男',birth:'1966-01-01',doa:dd(-12),ht:175,bw:80,dx:chipsOf(DX,{STEMI:true})});
+ A.echo=[{date:dd(-12),ef:27,text:'LVEF 27%，anterior/lateral wall akinesia；calcified AV with severe AS'},{date:dd(-2),ef:33,text:'LVEF 33%，post-PCI 收縮略改善；severe AS'}];
+ [A,B,C,D,E].forEach(p=>{p.ccuIn=p.doa;p.sbarLog=p.sbar?[{date:dd(-1),text:p.sbar}]:[];p.echo=arrify(p.echo);p.cag=arrify(p.cag);if(!Array.isArray(p.sbarLog))p.sbarLog=p.sbar?[{date:'',text:p.sbar}]:[];if(Array.isArray(p.dev)&&!p.dev.some(x=>/^pd\b/i.test(x.t))){const i=p.dev.findIndex(x=>/cvvh/i.test(x.t));p.dev.splice(i>=0?i+1:p.dev.length,0,{t:'PD',on:false,note:''})}});
+ return {masked:true,staffMasked:true,opts:{dr:['主治（示範）'],res:['住院醫師（示範）']},patients:[A,B,C,D,E]};
+}
+
+let db;try{db=JSON.parse(localStorage.getItem(KEY))}catch(e){}
+if(!db||!Array.isArray(db.patients))db=seed();
+const SURN='陳林黃張李王吳劉蔡楊許鄭謝洪郭邱曾廖賴徐周葉蘇莊呂江何蕭羅高潘簡朱鍾游彭詹胡施沈余盧梁趙顏柯翁魏孫戴范方宋鄧杜傅侯曹薛丁卓阮馬董溫温唐藍石蔣古紀姚連馮歐程湯田康姜白汪鄒尤巫鐘黎涂龔嚴韓袁金童陸夏柳凃邵錢伍倪于譚駱熊任甘秦顧毛章史官萬俞雷粘饒闕凌崔尹孔辛武辜陶段龍韋葛池孟褚殷麥賀賈莫文管關向包丘梅華裴利全樊房佘花安常鄔';
+const ROLE='(?:專科護理師|護理長|護理師|護士|總醫師|住院醫師|醫師|醫生|主任|主治|藥師|營養師|呼吸治療師|治療師|社工師|社工|個管師|技術員|學長|學姊|學姐|學弟|學妹|先生|小姐|女士|NP|PGY\\d?|R\\d|Dr\\.?|VS|CR)';
+const NOTNAME=/^(白班|小夜|大夜|夜班|早班|晚班|值班|主護|責任|專責|會診|主治|總醫|住院|實習|代班|兼任|專任|資深|新進|高年|安排|方便|文書|常規|全天|全日|向家|江湖)/;
+const STOPC='查來表建說會交告解看診評指同認覺開囑訪探示知予給已有在於和與及對到再請將';
+db.patients.forEach(p=>{migSlab(p);(p.cag||[]).forEach(r=>{const x=['lm','lad','lcx','rca'].filter(k=>r[k]).map(k=>k.toUpperCase()+': '+r[k]);if(x.length)r.text=x.join(' / ')+(r.text?'\n'+r.text:'');['lm','lad','lcx','rca'].forEach(k=>delete r[k])});if(!db.nm1){['sbarLog','nurseLog','nrecLog','orderLog'].forEach(k=>(p[k]||[]).forEach(x=>x.text=maskNames(x.text)));if(p.sbar)p.sbar=maskNames(p.sbar);['notes','exam','echo','cag'].forEach(k=>(p[k]||[]).forEach(x=>{if(x.text)x.text=maskNames(x.text)}))}if(!Array.isArray(p.exam))p.exam=[];['nurseLog','nrecLog','orderLog'].forEach(k=>{if(!Array.isArray(p[k]))p[k]=[]});p.echo=arrify(p.echo);p.cag=arrify(p.cag);if(!Array.isArray(p.sbarLog))p.sbarLog=p.sbar?[{date:'',text:p.sbar}]:[];if(Array.isArray(p.dev)&&!p.dev.some(x=>/^pd\b/i.test(x.t))){const i=p.dev.findIndex(x=>/cvvh/i.test(x.t));p.dev.splice(i>=0?i+1:p.dev.length,0,{t:'PD',on:false,note:''})}});
+db.nm1=true;
+if(db.opts&&Array.isArray(db.opts.dr)&&db.opts.dr.includes('陳○○')&&db.opts.dr.includes('何○○')&&db.opts.dr.includes('姚○○')&&!db.dupFix1){const i=db.opts.dr.indexOf('陳○○');db.opts.dr.splice(i,1,'陳○○（家）','陳○○（智）');db.dupFix1=true;try{localStorage.setItem(KEY,JSON.stringify(db))}catch(e){}}
+if(!db.staffMasked){db.patients.forEach(maskP);db.opts=db.opts||{};db.opts.dr=[...new Set((db.opts.dr||[]).map(maskStaff))];db.staffMasked=true;db.masked=true;try{localStorage.setItem(KEY,JSON.stringify(db))}catch(e){}}
+if(!db.masked){db.patients.forEach(maskP);db.masked=true;try{localStorage.setItem(KEY,JSON.stringify(db))}catch(e){}}
+let ui={sel:null,view:'active',tab:'base',q:'',page:'dash'};
+try{Object.assign(ui,JSON.parse(localStorage.getItem(KEY+'-ui'))||{})}catch(e){}
+if(!ui.th2){ui.theme='light';ui.th2=1}
+const DEVN=(/iPad|iPhone/.test(navigator.userAgent)||(/Macintosh/.test(navigator.userAgent)&&navigator.maxTouchPoints>1))?'iPad':'桌機';
+let snap=new Map(),snapO='';
+const pj=p=>{const u=p.upd;delete p.upd;const s=JSON.stringify(p);if(u!==undefined)p.upd=u;return s};
+const snapAll=()=>{snap=new Map(db.patients.map(p=>[p.id,pj(p)]));snapO=JSON.stringify(db.opts||{})};
+function stamp(){const now=new Date().toISOString();let ch=false;const ids=new Set();
+ db.patients.forEach(p=>{ids.add(p.id);const j=pj(p);if(snap.get(p.id)!==j){p.upd=now;snap.set(p.id,j);ch=true}});
+ for(const id of [...snap.keys()])if(!ids.has(id)){db.del=(db.del||[]).filter(x=>x.id!==id).concat({id,at:now});snap.delete(id);ch=true}
+ const o=JSON.stringify(db.opts||{});if(o!==snapO){snapO=o;ch=true}
+ if(ch){const d=new Date(),z=n=>String(n).padStart(2,'0');db.savedAt=`${d.getFullYear()}-${z(d.getMonth()+1)}-${z(d.getDate())} ${z(d.getHours())}:${z(d.getMinutes())}`;db.savedBy=DEVN}}
+snapAll();
+const save=()=>{try{stamp();localStorage.setItem(KEY,JSON.stringify(db));localStorage.setItem(KEY+'-ui',JSON.stringify(ui))}catch(e){toast('瀏覽器無法儲存，請用「備份」保留資料',false)}};
+const undo=[];
+function mut(msg,fn,keep){undo.push(JSON.stringify(db));if(undo.length>40)undo.shift();fn();save();if(!keep)render();else renderSide();if(msg)toast(msg,true)}
+let tt;function toast(m,u){$('tmsg').textContent=m;$('tundo').hidden=!u;$('toast').hidden=false;clearTimeout(tt);tt=setTimeout(()=>$('toast').hidden=true,5000)}
+$('tundo').onclick=()=>{const s=undo.pop();if(s){db=JSON.parse(s);save();render();toast('已復原',false)}};
+const P=()=>db.patients.find(p=>p.id===ui.sel);
+
+/* ---- calculations ---- */
+const on=(p,re)=>[...p.dev,...p.dx].some(c=>c.on&&re.test(c.t+' '+c.note));
+const onDx=(p,re)=>p.dx.some(c=>c.on&&re.test(c.t));
+function age(p){if(!p.birth)return null;const b=pd(p.birth),t=pd(TODAY);let y=t.getFullYear()-b.getFullYear(),m=t.getMonth()-b.getMonth(),d=t.getDate()-b.getDate();if(d<0){m--;d+=new Date(t.getFullYear(),t.getMonth(),0).getDate()}if(m<0){y--;m+=12}return {y,m,d}}
+function series(p,k){const v=p.flow.v[k]||{};return Object.keys(v).filter(d=>num(v[d])!=null).sort().map(d=>({d,v:num(v[d])}))}
+const SLK={ldl:'LDL',a1c:'HbA1c',ua:'UA'};
+function slabS(p,k){return (p.slab||[]).filter(r=>num(r[k])!=null).sort((a,b)=>String(a.date||'').localeCompare(String(b.date||''))).map(r=>({d:r.date||'',v:num(r[k])}))}
+const last=(p,k)=>{if(SLK[k]){const a=slabS(p,k);if(a.length)return a[a.length-1]}const s=series(p,k);return s[s.length-1]};
+function migSlab(p){if(!Array.isArray(p.slab))p.slab=[];const v=p.flow&&p.flow.v&&p.flow.v.ldl;if(v){Object.keys(v).forEach(d=>{if(String(v[d]).trim()){const r=p.slab.find(x=>x.date===d);if(r)r.ldl=r.ldl||String(v[d]);else p.slab.push({date:d,ldl:String(v[d]),a1c:'',ua:'',note:''})}});delete p.flow.v.ldl}return p}
+function normDate(x){let t=String(x||'').trim().replace(/^民國\s*/,'');if(!t)return '';const now=new Date(TODAY+'T00:00');let y,m,d;const g=t.split(/[^\d]+/).filter(Boolean);
+ if(g.length===3)[y,m,d]=g.map(Number);else if(g.length===2){[m,d]=g.map(Number);y=null}else if(/^\d{8}$/.test(t)){y=+t.slice(0,4);m=+t.slice(4,6);d=+t.slice(6)}else if(/^\d{7}$/.test(t)){y=+t.slice(0,3);m=+t.slice(3,5);d=+t.slice(5)}else if(/^\d{3,4}$/.test(t)){const u=t.padStart(4,'0');m=+u.slice(0,2);d=+u.slice(2);y=null}else return null;
+ if(y==null){const y0=now.getFullYear();y=[y0-1,y0,y0+1].sort((a,b)=>Math.abs(new Date(a,m-1,d)-now)-Math.abs(new Date(b,m-1,d)-now))[0]}else if(y<200)y+=1911;
+ const o=new Date(y,m-1,d);if(o.getFullYear()!==y||o.getMonth()!==m-1||o.getDate()!==d||y<1900)return null;return ymd(o)}
+function maskNames(t){let n=0;t=String(t||'');
+ t=t.replace(new RegExp(`(${ROLE})(\\s*)([${SURN}])([\\u4e00-\\u9fff]{1,2})`,'g'),(all,r,sp,sn,gv)=>{if(gv[0]==='○'||STOPC.includes(gv[0]))return all;let g=gv;if(g.length===2&&STOPC.includes(g[1]))g=g[0];n++;return r+sp+sn+'○○'+gv.slice(g.length)});
+ t=t.replace(new RegExp(`([${SURN}])([\\u4e00-\\u9fff]{1,2})(\\s*)(?=${ROLE})`,'g'),(all,sn,gv,sp)=>{if(gv.includes('○')||NOTNAME.test(sn+gv))return all;n++;return sn+'○○'+sp});
+ maskNames.n=n;return t}
+function normBirth(x){let t=String(x||'').trim().replace(/^民國\s*/,'');if(!t)return '';let y,m,d;const g=t.split(/[^\d]+/).filter(Boolean);
+ if(g.length===3)[y,m,d]=g.map(Number);else if(/^\d{8}$/.test(t)){y=+t.slice(0,4);m=+t.slice(4,6);d=+t.slice(6)}else if(/^\d{7}$/.test(t)){y=+t.slice(0,3);m=+t.slice(3,5);d=+t.slice(5)}else if(/^\d{6}$/.test(t)){y=+t.slice(0,2);m=+t.slice(2,4);d=+t.slice(4)}else return null;
+ if(y<200)y+=1911;const o=new Date(y,m-1,d);if(o.getFullYear()!==y||o.getMonth()!==m-1||o.getDate()!==d||y<1900||ymd(o)>TODAY)return null;return ymd(o)}
+const CRRT_HIGH=35;
+const crrtDose=p=>{const e=num((p.dialysis||{}).eff);const c=calc(p);return e&&c.bw?e/c.bw:null};
+const crrtHigh=p=>{const x=crrtDose(p);return x!=null&&x>=CRRT_HIGH};
+const DMODE={'HD':'HD','SLED':'SLED','CVVH':'CRRT','CVVHD':'CRRT','CVVHDF':'CRRT','PD':'PD'};
+function dialInfo(p){const D=p.dialysis||{};if(D.mode)return {mode:D.mode,kind:DMODE[D.mode]||'HD',sched:D.sched||'',D,src:'透析設定'};
+ const ch=p.dev.filter(c=>c.on);const f=(re)=>ch.find(c=>re.test(c.t));const sch=c=>{const m=(c.t+' '+(c.note||'')).match(/\b(\d{3,4})\b/);return m&&!/\d+\/\d+/.test(c.t)?'W'+m[1]:''};
+ let c;if(c=f(/cvvh|crrt/i))return {mode:'CVVH',kind:'CRRT',sched:'',D:{},src:'管路勾選「'+c.t+'」'};if(c=f(/sled/i))return {mode:'SLED',kind:'SLED',sched:sch(c),D:{},src:'管路勾選「'+c.t+'」'};if(c=f(/^hd/i))return {mode:'HD',kind:'HD',sched:sch(c),D:{},src:'管路勾選「'+c.t+'」'};if(c=f(/^pd\b|capd|apd/i))return {mode:'PD',kind:'PD',sched:'',D:{},src:'管路勾選「'+c.t+'」'};
+ if(onDx(p,/esrd/i))return {mode:'ESRD',kind:'HD',sched:'',D:{},src:'診斷勾選 ESRD（未設定透析方式）'};return null}
+function dial(p){const i=dialInfo(p);return i?i.kind:''}
+const dialLabel=p=>{const i=dialInfo(p);return i?[i.mode,i.sched].filter(Boolean).join(' '):''};
+function dialBox(p,c){const i=dialInfo(p);if(!i)return `<div class="dialbox off"><b>未透析</b><button class="btn sm" data-act="dialSet">設定透析</button></div>`;const D=i.D||{};const bw=c.bw;const eff=num(D.eff);
+ const lines=[i.sched?'時程 '+i.sched:'',D.qb?'Qb '+D.qb+' mL/min':'',D.eff?'Effluent '+D.eff+' mL/h'+(eff&&bw?'（≈ '+f0(eff/bw)+' mL/kg/h）':''):'',D.uf?'脫水 '+D.uf+' mL/h':'',D.anti?'抗凝 '+D.anti:'',D.since?'開始 '+md(D.since):'',D.note||''].filter(Boolean);
+ return `<div class="dialbox"><div><span class="dk">${esc(i.mode)}</span>${i.sched?`<span class="ds">${esc(i.sched)}</span>`:''}</div>${lines.length?`<p>${lines.map(esc).join('　·　')}</p>`:''}<small>來源：${esc(i.src)}</small><button class="btn sm" data-act="dialSet">${i.src==='透析設定'?'修改':'設定透析'}</button></div>`}
+function calc(p){
+ const a=age(p),y=a?a.y:null,fem=p.sex==='女',ht=num(p.ht),lbw=last(p,'bw'),bw=lbw?lbw.v:num(p.bw),cr=last(p,'cr'),scr=cr?cr.v:null;
+ const ibw=ht?(fem?(ht-70)*0.6:(ht-80)*0.7):null;
+ const cg=w=>scr&&y!=null&&w?(140-y)*w/(72*scr)*(fem?.85:1):null;
+ let egfr=null;if(scr&&y!=null){const k=fem?.7:.9,al=fem?-.241:-.302;egfr=142*Math.pow(Math.min(scr/k,1),al)*Math.pow(Math.max(scr/k,1),-1.2)*Math.pow(.9938,y)*(fem?1.012:1)}
+ const crI=cg(ibw),crT=cg(bw);
+ const crcl=crI!=null&&crT!=null?Math.min(crI,crT):crI??crT;
+ return {a,y,fem,ht,bw,scr,crDate:cr&&cr.d,ibw,crI,crT,crcl,ratio:ibw&&bw?bw/ibw:null,egfr,dial:dial(p),bmi:ht&&bw?bw/((ht/100)**2):null};
+}
+function chads(p,c){
+ const ef=lastEF(p);
+ const it=[['女性',c.fem?1:0,c.fem],['年齡 '+(c.y??'—')+' 歲',c.y>=75?2:c.y>=65?1:0,c.y>=65],['心衰竭',1,onDx(p,/hf|heart failure|心衰/i)||(ef!=null&&ef<=40)],['高血壓',1,onDx(p,/htn|高血壓/i)],['糖尿病',1,onDx(p,/^dm|糖尿病/i)],['中風／TIA／血栓栓塞',2,onDx(p,/stroke|tia|cva|中風|栓塞/i)],['血管疾病（MI、PAD、CAD）',1,onDx(p,/stemi|\bmi\b|cad|paod|pad|cabg/i)]];
+ const s=it.reduce((n,[,pt,y])=>n+(y?pt:0),0);
+ return {it,s,va:s-(c.fem?1:0),af:onDx(p,/a-?fib|\baf\b|心房顫動|flutter/i)};
+}
+
+/* ---- drug rules ---- */
+const isAct=m=>!m.end||m.end>=TODAY;
+const actAll=p=>[...p.meds.filter(isAct),...p.abx.filter(isAct)];
+const HSTOP=new Set('tablet tablets tabs film coated solution injection prolonged release extended effervescent units unit capsule capsules oral sustained hydrochloride fumarate sodium potassium calcium besylate maleate tartrate succinate mesylate magnesium vial bottle drop drops tab cap'.split(' '));
+const hTok=n=>new Set((low(n).match(/[a-z]{4,}/g)||[]).filter(w=>!HSTOP.has(w)).map(w=>GEN[w]||w));
+const fBase=f=>String(f||'').toUpperCase().replace(/[^A-Z0-9]/g,'').replace(/(AC|PC|CC)$/,'').replace(/^QHS$/,'HS');
+function perDose(m){const d=String(m.dose||'');let x=d.match(/([\d.]+)\s*(mg|mcg|g|iu|u|unit|units)\b/i);if(x)return {v:+x[1]*(/^g$/i.test(x[2])?1000:1),u:/iu|u|unit/i.test(x[2])?'u':/mcg/i.test(x[2])?'mcg':'mg'};
+ const q=d.match(/([\d.\/]+)\s*(#|tab|顆|粒|錠|片)?/i);const s=String(m.name).match(/([\d.]+)\s*(mg|mcg)\b/i);if(q&&s&&!/\//.test(q[1]))return {v:+q[1]*+s[1],u:s[2].toLowerCase()};return null}
+function homeCmp(p,h){const ht=hTok(h.name);if(!ht.size)return null;const m=actAll(p).find(x=>[...hTok(x.name)].some(w=>ht.has(w)));if(!m)return {s:'none'};
+ const a=perDose(h),b=perDose(m);const doseDiff=a&&b&&a.u===b.u&&Math.abs(a.v-b.v)>1e-6;const fDiff=h.freq&&m.freq&&fBase(h.freq)!==fBase(m.freq);
+ return {s:doseDiff||fDiff?'diff':'same',m,why:[doseDiff?'劑量':'',fDiff?'頻次':''].filter(Boolean).join('、')}}
+const hOff=h=>/暫停|停用/.test(h.plan||'');
+function cmpCell(p,h){const c=homeCmp(p,h);if(!c)return '<span class="sub">—</span>';const ms=c.m?`${esc(c.m.name)} ${esc(c.m.dose||'')} ${esc(c.m.freq||'')}`:'';
+ return c.s==='same'?`<span class="pill t">✓ 已開立</span><div class="sub">${ms}</div>`:c.s==='diff'?`<span class="pill m">△ ${esc(c.why)}不同</span><div class="sub">${ms}</div>`:`<span class="pill ${hOff(h)?'':'h'}">✕ 未開立</span>`}
+const low=s=>String(s||'').toLowerCase();
+const fm=(p,ws)=>actAll(p).filter(m=>ws.some(w=>low(m.name).includes(w)));
+const hasW=(p,ws)=>fm(p,ws).length>0;
+const W={
+ amio:['amiodarone','cordarone'],rif:['rifampin','rifampicin','rifadin','rifinah','rifater'],dig:['digoxin','lanoxin'],warf:['warfarin','coumadin'],
+ dab:['dabigatran','pradaxa'],riv:['rivaroxaban','xarelto'],api:['apixaban','eliquis'],edo:['edoxaban','lixiana'],
+ par:['heparin','enoxaparin','clexane','fondaparinux','arixtra'],
+ raasi:['sacubitril','entresto','valsartan','diovan','exforge','losartan','cozaar','candesartan','blopress','telmisartan','micardis','olmesartan','olmetec','irbesartan','aprovel','enalapril','ramipril','tritace','lisinopril','captopril','perindopril','imidapril','tanatril'],
+ bb:['bisoprolol','concor','carvedilol','dilatrend','metoprolol','betaloc','nebivolol','nebilet'],
+ mra:['spironolactone','aldactone','eplerenone','inspra','finerenone','kerendia'],sglt2:['dapagliflozin','forxiga','empagliflozin','jardiance','sotagliflozin','canagliflozin'],
+ vanco:['vancomycin','vanco'],vpa:['valpro','depakine','depakin','convulex','depakote'],
+ carb:['meropenem','mepem','merrem','imipenem','tienam','ertapenem','invanz','doripenem','finibax'],
+ qt:['levofloxacin','cravit','moxifloxacin','avelox','azithromycin','zithromax','clarithromycin','klaricid','erythromycin','haloperidol','haldol','ondansetron','fluconazole','diflucan','quetiapine','seroquel','methadone','sotalol'],
+ statinHi:['simvastatin','zocor','lovastatin','mevacor'],statin:['atorvastatin','lipitor','simvastatin','zocor','lovastatin','rosuvastatin','crestor'],
+ brady:['bisoprolol','concor','carvedilol','dilatrend','metoprolol','betaloc','propranolol','diltiazem','herbesser','verapamil','isoptin','ivabradine','coralan'],
+ tac:['tacrolimus','prograf','cyclosporin','sandimmun','neoral','everolimus','sirolimus'],
+ azoleS:['voriconazole','vfend','posaconazole','noxafil','itraconazole','isavuconazole','cresemba'],
+ ccb:['amlodipine','norvasc','exforge','nifedipine','adalat','diltiazem','herbesser','verapamil','isoptin','felodipine','lercanidipine'],
+ ster:['dexamethasone','prednisolone','methylprednisolone','solu-medrol','medason','hydrocortisone','solu-cortef'],
+ ivr:['ivabradine','coralan','ranolazine','ranexa','dronedarone','multaq','ticagrelor','brilinta'],
+ clop:['clopidogrel','plavix'],omep:['omeprazole','esomeprazole','nexium','losec'],
+ wInr:['metronidazole','flagyl','baktar','bactrim','sulfamethoxazole','fluconazole','diflucan','levofloxacin','cravit','ciprofloxacin','ciproxin'],
+ lzd:['linezolid','zyvox'],ssri:['sertraline','zoloft','escitalopram','lexapro','fluoxetine','prozac','paroxetine','seroxat','venlafaxine','efexor','duloxetine','cymbalta','citalopram'],
+ digInt:['verapamil','isoptin','clarithromycin','klaricid','propafenone','rytmonorm','dronedarone','multaq']
+};
+const DDI=[
+ ['amio','dig','mid','Amiodarone + digoxin：digoxin 濃度上升，可能達中毒濃度；建議 digoxin 減量 50%（或評估停用），並監測 digoxin 濃度。'],
+ ['amio','warf','mid','Amiodarone + warfarin：INR 上升，warfarin 減量 30–50% 並每週監測 INR。'],
+ ['amio','statinHi','mid','Amiodarone + simvastatin／lovastatin：肌病變風險，simvastatin ≤20 mg／day、lovastatin ≤40 mg／day，或改 atorvastatin／rosuvastatin。'],
+ ['amio','dab','mid','Amiodarone + dabigatran：P-gp 抑制使濃度上升，監測出血與腎功能。'],
+ ['amio','edo','mid','Amiodarone + edoxaban：P-gp 抑制使濃度上升，監測出血。'],
+ ['amio','brady','mid','Amiodarone + β-blocker／non-DHP CCB／ivabradine：心搏過緩、AV block 風險，監測 HR 與 EKG。'],
+ ['amio','qt','mid','Amiodarone + QT 延長藥物：QT 延長加成，監測 QTc，K、Mg 補足。'],
+ ['amio','tac','mid','Amiodarone + calcineurin/mTOR 抑制劑：濃度上升，加強 TDM。'],
+ ['rif','dab','high','Rifampin + dabigatran：強效 P-gp 誘導使濃度大降，避免併用。'],
+ ['rif','riv','high','Rifampin + rivaroxaban：強效 CYP3A4/P-gp 誘導使濃度大降，避免併用。'],
+ ['rif','api','high','Rifampin + apixaban：濃度大降，避免併用。'],
+ ['rif','edo','high','Rifampin + edoxaban：濃度下降，避免併用。'],
+ ['rif','warf','high','Rifampin + warfarin：INR 大幅下降，warfarin 常需增量 2–3 倍並密切監測；停 rifampin 後需逐步減量。'],
+ ['rif','ivr','high','Rifampin + ticagrelor／ivabradine／ranolazine／dronedarone：濃度大降，避免併用。'],
+ ['rif','azoleS','high','Rifampin + voriconazole／posaconazole 等 azole：azole 濃度大降，禁止併用。'],
+ ['rif','tac','high','Rifampin + calcineurin/mTOR 抑制劑：濃度大降，需大幅調整並密切 TDM。'],
+ ['rif','statin','mid','Rifampin + statin：statin 濃度下降，評估療效或調整。'],
+ ['rif','ccb','mid','Rifampin + CCB：CCB 濃度大降，注意血壓、心率控制。'],
+ ['rif','dig','mid','Rifampin + digoxin：digoxin 濃度下降，監測濃度。'],
+ ['rif','amio','mid','Rifampin + amiodarone：amiodarone 濃度可能下降，注意心律控制。'],
+ ['rif','ster','mid','Rifampin + 類固醇：類固醇代謝加快，劑量可能需加倍。'],
+ ['carb','vpa','high','Carbapenem + valproate：不建議併用。VPA 濃度約 24 小時內開始下降，1–2 天內可降 60–100%，增加 VPA 劑量也難以補回；建議改用其他抗生素，若必須使用 carbapenem，改用或加上其他抗癲癇藥。'],
+ ['clop','omep','mid','Clopidogrel + omeprazole／esomeprazole：降低 clopidogrel 活化，建議改 pantoprazole。'],
+ ['warf','wInr','mid','Warfarin + metronidazole／SMX-TMP／fluconazole／quinolone：INR 上升，加密監測 INR。'],
+ ['lzd','ssri','mid','Linezolid + SSRI／SNRI：血清素症候群風險，監測症狀。'],
+ ['dig','digInt','mid','Digoxin + verapamil／clarithromycin／propafenone／dronedarone：digoxin 濃度上升，考慮減量並監測。']
+];
+const perDay=f=>{f=low(f).replace(/\s/g,'');const m=f.match(/q(\d+)h/);if(m)return 24/+m[1];if(/qod/.test(f))return .5;if(/tiw/.test(f))return 3/7;if(/biw/.test(f))return 2/7;if(/qid/.test(f))return 4;if(/tid/.test(f))return 3;if(/bid/.test(f))return 2;if(/qd|daily|hs|qn/.test(f))return 1;return null};
+const mgDay=(m,gram)=>{const s=low(m.dose);let x=parseFloat(s);if(!isFinite(x))return null;if(((/\dg|\sg\b/.test(s)&&!/mg|mcg/.test(s))||(gram&&!/mg|mcg/.test(s)))&&x<20)x*=1000;const f=perDay(m.freq);return f==null?null:x*f};
+const RD=[
+ {w:['meropenem','mepem','merrem'],src:'Sanford Guide，Meropenem（2026-12-03 更新）',gram:true,
+  chk:(cl,d)=>d||cl<=50,
+  max:(cl,d)=>d==='CRRT'?3000:d==='SLED'?3000:d==='HD'||d==='PD'?500:cl>50?6000:cl>=26?2000:cl>=10?1000:500,
+  soft:(cl,d,p)=>d==='CRRT'?(crrtHigh(p)?3000:2250):d==='SLED'?3000:d==='HD'||d==='PD'?500:cl>50?6000:cl>=26?2000:cl>=10?1000:500,
+  softNote:p=>`CRRT 流速${crrtDose(p)!=null?'約 '+f0(crrtDose(p))+' mL/kg/h，':'未填，'}未達高流速（≥ ${CRRT_HIGH} mL/kg/h）時 Sanford 建議 0.75 g q8h`,
+  ref:(cl,d,p)=>(d==='CRRT'?'CRRT：Sanford 0.75 g q8h。Intensive Care Med 2022 Table 2：LD 1 g；CVVH／CVVHD 流速 20–25 mL/kg/h → MD 0.75 g q8h，35 mL/kg/h → MD 1 g q8h；CVVHDF 20–25 mL/kg/h → MD 1 g q12h。'+(crrtDose(p)!=null?'目前流速約 '+f0(crrtDose(p))+' mL/kg/h。':'')+'有條件時做 TDM':d==='SLED'?'SLED：1 g q8–12h':d==='HD'?'HD：0.5 g q24h，透析日於透析後給':d==='PD'?'CAPD（IV）：0.5 g q24h；腹膜炎腹腔內給藥另計（APD 長留置 500 mg/day、CAPD 短留置 1 g/day，或持續 125 mg/L）':cl>50?'CrCl >50：不需調整（1–2 g q8h；EI 2 g q8h 輸注 3 小時）':cl>=26?'CrCl 26–50：1 g q12h':cl>=10?'CrCl 10–25：0.5 g q12h':'CrCl <10：0.5 g q24h')+'。腎功能劑量表以 1 g q8h 為基準；腦膜炎（2 g q8h）或高 MIC 需高劑量時請個別評估'+(p&&on(p,/ecmo/i)?'；ECMO 不需另外調整':'')},
+ {w:['cefepime','maxipime'],max:(cl,d)=>d==='CRRT'?4000:d==='HD'||d==='PD'?1000:d?null:cl>60?6000:cl>=30?4000:cl>=11?2000:1000,chk:(cl,d)=>d||cl<=60,ref:(cl,d)=>d==='CRRT'?'CRRT：1–2 g q12h':d==='HD'?'HD：0.5–1 g q24h，透析後給':d==='PD'?'PD：1–2 g q48h':d==='SLED'?'SLED：個別評估':cl>=30?'CrCl 30–60：依適應症 q12–24h':cl>=11?'CrCl 11–29：q24h':'CrCl ≤10：0.5–1 g q24h'},
+ {w:['ceftazidime','fortum','tazidime'],max:(cl,d)=>d==='CRRT'?4000:d==='HD'?1000:d==='PD'?500:d?null:cl>50?6000:cl>30?2000:cl>15?1000:cl>5?500:250,chk:(cl,d)=>d||cl<=50,ref:(cl,d)=>d==='CRRT'?'CRRT：1–2 g q12h':d==='HD'?'HD：1 g 透析後給':d==='PD'?'PD：500 mg q24h':d==='SLED'?'SLED：個別評估':cl>30?'CrCl 31–50：1 g q12h':cl>15?'CrCl 16–30：1 g q24h':cl>5?'CrCl 6–15：500 mg q24h':'CrCl ≤5：500 mg q48h'},
+ {w:['teicoplanin','targocid'],chk:(cl,d,m)=>(d||cl<=80)&&days(m.start)>=4&&(perDay(m.freq)??1)>=1,ref:(cl,d)=>d||cl<30?'第 5 天起：維持劑量 1/3，或改每 72 小時給一次':'第 5 天起（CrCl 30–80）：維持劑量減半，或間隔加倍'},
+ {w:['tazocin','piperacillin','pip/tazo','tazo'],src:'Sanford Guide，Piperacillin-tazobactam（2026-12-03 更新）',gram:true,
+  chk:(cl,d)=>d||cl<=40,
+  max:(cl,d)=>d==='CRRT'?18000:d==='SLED'?13500:d==='HD'?9000:d==='PD'?6750:cl>40?18000:cl>=20?13500:9000,
+  soft:(cl,d)=>d==='CRRT'?18000:d==='SLED'?13500:d==='HD'?4500:d==='PD'?4500:cl>40?13500:cl>=20?9000:6750,
+  ref:(cl,d)=>d==='CRRT'?'CRRT：Sanford EI 3.375–4.5 g q8h；間歇輸注 3.375–4.5 g q6h。Intensive Care Med 2022 Table 2：CVVH／CVVHDF LD 4 g，MD 連續輸注 12 g/24h；CVVHD LD 4 g，MD 連續輸注 16 g/24h':d==='SLED'?'SLED：Sanford 4.5 g q8h（可用 EI）。Intensive Care Med 2022（PIRRT）：4 g q8h，或 PIRRT 後補 2 g 再 4 g q12h':d==='HD'?'HD：EI 4.5 g q12h；院內肺炎 2.25 g q8h；其他適應症 2.25 g q12h（參考：透析日透析後可加 0.75 g）':d==='PD'?'CAPD：院內肺炎 2.25 g q8h；其他適應症 2.25 g q12h（EI 無資料）':cl>40?'CrCl >40：不需調整（EI 4.5 g q8h；院內肺炎 4.5 g q6h；其他 3.375 g q6h）':cl>=20?'CrCl 20–40：EI 不需調整（4.5 g q8h）；院內肺炎 3.375 g q6h；其他適應症 2.25 g q6h':'CrCl <20：EI 4.5 g q12h；院內肺炎 2.25 g q6h；其他適應症 2.25 g q8h'},
+ {w:['flomoxef','flumarin'],src:'院內藥品資料，Flomoxef',gram:true,
+  chk:(cl,d)=>!!d||cl<=80,
+  max:(cl,d)=>d==='HD'||d==='SLED'?2000:d==='CRRT'?2000:d==='PD'?1000:cl>80?4000:cl>=50?3000:cl>=25?2000:cl>=5?1000:500,
+  soft:(cl,d)=>d==='HD'||d==='SLED'?1000:null,
+  softNote:()=>'透析日可給 1 g（透析後）或 1 g + 透析後再加 1 g，請確認是否為透析日',
+  ref:(cl,d)=>d==='HD'?'HD：1 g（透析後），或 1 g + 透析後再加 1 g':d==='SLED'?'SLED：參考 HD，1 g（透析後），或 1 g + 透析後再加 1 g':d==='CRRT'?'CRRT：1 g q12h':d==='PD'?'CAPD：1 g QD':cl>80?'CrCl >80：4 g/day（q8–12h）':cl>=50?'CrCl 50–80：3 g/day（q8–12h）':cl>=25?'CrCl 25–50：2 g/day（q8–12h）':cl>=5?'CrCl 5–25：1 g QD':'CrCl <5：0.5 g QD'},
+ {w:['cravit','levofloxacin','fluconazole','diflucan','acyclovir','gentamicin','amikacin','cefazolin','unasyn','ampicillin','cefuroxime','ciprofloxacin','colistin','vancomycin','vanco','ertapenem','invanz','imipenem','tienam','baktar','bactrim'],chk:(cl,d,m)=>(d||cl<50)&&!/^125$|po/i.test(String(m.dose).trim()),ref:()=>'屬需依腎功能調整藥物，請確認劑量'}
+];
+const GEN={targocid:'teicoplanin',mepem:'meropenem',merrem:'meropenem',tienam:'imipenem',invanz:'ertapenem',fortum:'ceftazidime',tazidime:'ceftazidime',flumarin:'flomoxef',tazocin:'piperacillin',cravit:'levofloxacin',avelox:'moxifloxacin',ciproxin:'ciprofloxacin',maxipime:'cefepime',unasyn:'ampicillin',vanco:'vancomycin',zyvox:'linezolid',cubicin:'daptomycin',tygacil:'tigecycline',rocephin:'ceftriaxone',baktar:'sulfamethoxazole',bactrim:'sulfamethoxazole',diflucan:'fluconazole',cancidas:'caspofungin',mycamine:'micafungin',zithromax:'azithromycin',klaricid:'clarithromycin',augmentin:'amoxicillin',curam:'amoxicillin',zinacef:'cefuroxime',amikin:'amikacin'};
+const names=m=>{const n=low(m.name);const g=Object.entries(GEN).filter(([b])=>n.includes(b)).map(([,v])=>v);return [n,...g]};
+const COV={pseudo:['piperacillin','ceftazidime','cefepime','meropenem','imipenem','doripenem','levofloxacin','ciprofloxacin','amikacin','gentamicin','tobramycin','colistin','aztreonam','ceftolozane','avibactam'],mrsa:['vancomycin','teicoplanin','linezolid','daptomycin','tigecycline','ceftaroline'],esbl:['meropenem','imipenem','ertapenem','doripenem'],fung:['fluconazole','caspofungin','micafungin','anidulafungin','amphotericin','voriconazole','isavuconazole'],vre:['linezolid','daptomycin','tigecycline']};
+const covers=(abx,k)=>abx.some(m=>names(m).some(n=>COV[k].some(c=>n.includes(c))));
+const lvl=(p,k)=>p.tdm.filter(t=>W[k].some(w=>low(t.med).includes(w))||(k==='vanco'&&/vanc/i.test(t.med))||(k==='vpa'&&/vpa|valpro|depak/i.test(t.med))||(k==='dig'&&/dig/i.test(t.med))).sort((a,b)=>String(b.date).localeCompare(String(a.date)));
+function alerts(p,c){
+ const A=[],add=(l,g,t)=>A.push({l,g,t});const cl=c.crcl,d=c.dial;const n=x=>parseFloat(x)||0;
+ if(!c.scr)add('info','腎功能','尚未輸入 SCR，無法計算 CrCl。');
+ /* 1 抗生素腎功能劑量 */
+ for(const m of p.abx.filter(isAct)){const nm=low(m.name);const r=RD.find(r=>r.w.some(w=>nm.includes(w)));if(!r||(cl==null&&!d)||!r.chk(cl??0,d,m))continue;const mx=r.max&&r.max(cl??0,d,p),sf=r.soft&&r.soft(cl??0,d,p),dy=mgDay(m,r.gram);const where=d?d+' 中':'CrCl '+f0(cl),dd=dy!=null?`（每日 ${+(dy/1000).toFixed(2)} g）`:'',src=r.src?`　［${r.src}］`:'';if(sf!=null&&dy!=null&&dy<=sf)continue;if(sf==null&&mx!=null&&dy!=null&&dy<=mx)continue;if(d==='SLED'){add('info','腎功能劑量',`${m.name} ${m.dose} ${m.freq}${dd}：SLED 中（本院每次約 4 小時，文獻多為 8–12 小時，以下僅供參考）→ ${r.ref(cl??0,d,p)}${src}`);continue}if(mx!=null&&dy!=null&&dy<=mx){add('info','腎功能劑量',`${m.name} ${m.dose} ${m.freq}${dd}：${where}，${r.softNote?r.softNote(p):'若非院內肺炎劑量可能偏高'} → ${r.ref(cl??0,d,p)}${src}`);continue}add('mid','腎功能劑量',`${m.name} ${m.dose} ${m.freq}${dd}：${where} → 參考 ${r.ref(cl??0,d,p)}${src}`)}
+ /* 2 DOAC */
+ const dab=fm(p,W.dab)[0],riv=fm(p,W.riv)[0],api=fm(p,W.api)[0],edo=fm(p,W.edo)[0];
+ if(d){[dab,riv,edo].filter(Boolean).forEach(m=>add('high','DOAC',`${m.name}：${d} 中，不建議使用，評估改 warfarin 或 apixaban。`));if(api)add('mid','DOAC',`${api.name} ${api.dose}：${d} 中，資料有限；美國仿單 5 mg BID（≥80 歲或 ≤60 kg 減為 2.5 mg BID）。`)}
+ else if(cl!=null){
+  if(dab){if(cl<30)add('high','DOAC',`Dabigatran：CrCl ${f0(cl)} <30，建議停用。`);else if((cl<=50||c.y>=75)&&n(dab.dose)>110)add('high','DOAC',`Dabigatran ${dab.dose}：CrCl ${f0(cl)}、${c.y} 歲，建議 110 mg BID。`);else if(cl>50&&c.y<75&&n(dab.dose)>0&&n(dab.dose)<=110)add('mid','DOAC',`Dabigatran ${dab.dose}：CrCl ${f0(cl)}、${c.y} 歲，未符合減量條件，確認是否劑量不足。`)}
+  if(riv){if(cl<15)add('high','DOAC',`Rivaroxaban：CrCl ${f0(cl)} <15，不建議使用。`);else if(cl<50&&n(riv.dose)>15)add('high','DOAC',`Rivaroxaban ${riv.dose}：CrCl ${f0(cl)}（15–49），AF 建議 15 mg QD。`);else if(cl>=50&&n(riv.dose)>0&&n(riv.dose)<20)add('mid','DOAC',`Rivaroxaban ${riv.dose}：CrCl ${f0(cl)} ≥50，AF 標準劑量 20 mg QD（國內常見 15 mg），確認是否劑量不足。`)}
+  if(edo){const red=cl<=50||(c.bw&&c.bw<=60);if(cl<15)add('high','DOAC',`Edoxaban：CrCl ${f0(cl)} <15，不建議使用。`);else if(red&&n(edo.dose)>30)add('high','DOAC',`Edoxaban ${edo.dose}：CrCl ≤50 或體重 ≤60 kg，建議 30 mg QD。`);else if(!red&&n(edo.dose)>0&&n(edo.dose)<=30)add('mid','DOAC',`Edoxaban ${edo.dose}：未符合減量條件，確認是否劑量不足。`)}
+ }
+ if(api&&!d){const k=(c.y>=80)+(c.bw!=null&&c.bw<=60)+(c.scr>=1.5);if(cl!=null&&cl<15)add('high','DOAC',`Apixaban：CrCl ${f0(cl)} <15，資料有限，評估是否適合。`);else if(k>=2&&n(api.dose)>2.5)add('high','DOAC',`Apixaban ${api.dose}：符合 ${k} 項減量條件（≥80 歲、≤60 kg、SCR ≥1.5），AF 建議 2.5 mg BID。`);else if(k<2&&n(api.dose)>0&&n(api.dose)<=2.5)add('mid','DOAC',`Apixaban ${api.dose}：只符合 ${k}/3 項減量條件，確認是否劑量不足。`)}
+ /* 3 AF 抗凝、HFrEF 四本柱 */
+ const cs=chads(p,c),oac=hasW(p,[...W.warf,...W.dab,...W.riv,...W.api,...W.edo]);
+ if(cs.af&&!oac&&cs.s>=(c.fem?3:2)){if(hasW(p,W.par))add('info','AF 抗凝',`A-Fib，CHA₂DS₂-VASc ${cs.s} 分，目前以 heparin 類抗凝：評估轉口服抗凝時機。`);else add('mid','AF 抗凝',`A-Fib，CHA₂DS₂-VASc ${cs.s} 分（年中風率約 ${RATE[Math.min(cs.s,9)]}%），未使用抗凝劑：評估抗凝適應症與出血風險。`)}
+ const hf=gdmt(p);if(hf&&hf.miss.length)add('mid','HFrEF 四本柱',`HFrEF${hf.ef!=null?'（LVEF '+hf.ef+'%）':''}四本柱尚缺：${hf.miss.join('、')}；評估血壓、K、腎功能後是否可起始或加回。`);
+ /* 4 電解質、AKI */
+ /* 正常範圍依原 Excel 設定：K 3.5–4.9、Mg 1.6–2.6、Ca 8.6–10.3、P 2.7–4.5 */
+ const E=[['k','K',3.5,4.9,[3,5.5]],['mg','Mg',1.6,2.6,[1.2,4]],['ca','Ca',8.6,10.3,[7,12]],['p','P',2.7,4.5,[1,7]]];
+ for(const [k,lb,lo,hi,[clo,chi]] of E){const x=last(p,k);if(!x||days(x.d)>3)continue;const v=x.v;if(v>=lo&&v<=hi)continue;
+  let t=`${lb} ${v}（${md(x.d)}）${v<lo?'偏低':'偏高'}`;
+  if(k==='k'&&v<lo&&hasW(p,W.dig))t+='，併用 digoxin，毒性風險上升，建議補至 ≥4.0';else if(k==='k'&&v>hi&&hasW(p,[...W.raasi,...W.mra]))t+='，併用 RAASi／MRA，考慮減量或暫停';else if(k==='k')t+=v<lo?'，評估補鉀':'，檢視補鉀與相關藥物';
+  if(k==='mg'&&v<lo)t+=hasW(p,[...W.amio,...W.dig,...W.qt])?'，併用 amiodarone／digoxin／QT 延長藥物，建議補 Mg':'，評估補 Mg';
+  if(k==='mg'&&v>hi)t+=d?'，透析病人留意含 Mg 藥物':'，檢視含 Mg 藥物（制酸劑、緩瀉劑）';
+  if(k==='ca')t+=v<lo?'，建議以 albumin 校正或測 ionized Ca 再評估':'，檢視含鈣製劑、維生素 D';
+  if(k==='p')t+=v<lo?'，評估補磷（refeeding？）':d?'，評估磷結合劑':'，評估磷結合劑與腎功能';
+  add(v<clo||v>chi?'high':'mid','電解質',t+'。')}
+ const crS=series(p,'cr').filter(r=>days(r.d)<=7);if(!d&&crS.length>1){const mn=Math.min(...crS.map(r=>r.v)),mx=Math.max(...crS.map(r=>r.v));if(mx>=1.5*mn||mx-mn>=.3)add('mid','AKI',`近 7 天 SCR ${mn} → ${mx}，符合 KDIGO AKI：檢視腎毒性藥物，並依新腎功能調整劑量。`)}
+ /* 5 Hb、PLT */
+ const hb=series(p,'hb');if(hb.length){const l=hb[hb.length-1],rec=hb.filter(r=>days(r.d)-days(l.d)<=2),mx=Math.max(...rec.map(r=>r.v));
+  if(l.v<7)add('high','血液',`Hb ${l.v}（${md(l.d)}）<7：評估輸血與出血來源，檢視抗血栓藥物。`);else if(mx-l.v>=2)add('mid','血液',`Hb 2 天內 ${mx} → ${l.v}（降 ${f0(mx-l.v,1)}）：評估出血，檢視抗血栓藥物。`);else if(l.v<11.1)add('info','血液',`Hb ${l.v}（${md(l.d)}）低於正常（11.1–17）。`)}
+ const pl=series(p,'plt');if(pl.length){const l=pl[pl.length-1],rec=pl.filter(r=>days(r.d)<=14),mx=Math.max(...rec.map(r=>r.v)),hep=hasW(p,['heparin','enoxaparin','clexane']);
+  const drop=mx>0&&l.v<=mx*.5;const hit='';
+  if(l.v<50)add('high','血液',`PLT ${l.v}（${md(l.d)}）<50：出血風險高，檢視抗血栓藥物${hit}。`);else if(drop)add('mid','血液',`PLT ${mx} → ${l.v}（降幅 ≥50%）${hit||'：檢視可能藥物（heparin、linezolid、β-lactam、valproate 等）'}。`);else if(l.v<130)add('info','血液',`PLT ${l.v}（${md(l.d)}）低於正常（130–400）${hit}。`)}
+ /* 6 交互作用 */
+ for(const [a,b,l,t] of DDI)if(hasW(p,W[a])&&hasW(p,W[b])){const x=fm(p,W[a]).map(m=>m.name)[0],y=fm(p,W[b]).map(m=>m.name)[0];add(l,'交互作用',t+(x&&y?`（${x} × ${y}）`:''))}
+ /* 7 抗生素療程 */
+ for(const m of p.abx.filter(isAct)){const dy=days(m.start);if(dy!=null&&dy>=6&&!/^125$/.test(String(m.dose).trim()))add('mid','抗生素療程',`${m.name} 已使用第 ${dy+1} 天${m.ind?'（'+m.ind+'）':''}：評估是否續用、停藥或降階。`)}
+ /* 8 培養／藥敏 */
+ const abxA=p.abx.filter(isAct);
+ for(const x of p.cx){if(!x.org||days(x.date)>14||/待|pending|no growth|negative|陰性|\(-\)|normal flora|^-$|^—$/i.test(x.org))continue;
+  const o=low(x.org),s=low(x.sens),tag=`${md(x.date)} ${x.src||''} ${x.org}`;let hit=false;
+  const segs=s.split(/[,;，、；\n]/).filter(z=>/\br\b|resist|抗藥/.test(z));
+  for(const m of abxA){const ns=names(m);if(segs.some(z=>ns.some(nn=>nn.length>3&&z.includes(nn.split(/[\s(]/)[0])))){add('high','培養藥敏',`${tag}：藥敏顯示 ${m.name} 為 R，建議依藥敏更換。`);hit=true}}
+  if(/mrsa|orsa|oxacillin.{0,3}r/.test(o)&&!covers(abxA,'mrsa')){add('high','培養藥敏',`${tag}：MRSA，目前抗生素未涵蓋（vancomycin／teicoplanin／linezolid／daptomycin）。`);hit=true}
+  if(/pseudomonas/.test(o)&&!covers(abxA,'pseudo')){add('high','培養藥敏',`${tag}：Pseudomonas，目前抗生素未涵蓋 antipseudomonal 藥物。`);hit=true}
+  if(/vre|vancomycin.{0,3}resist/.test(o)&&!covers(abxA,'vre')){add('high','培養藥敏',`${tag}：VRE，建議 linezolid／daptomycin。`);hit=true}
+  if(/esbl/.test(o)&&!covers(abxA,'esbl')){add('mid','培養藥敏',`${tag}：ESBL，建議以 carbapenem 治療。`);hit=true}
+  if(/candida|yeast|酵母/.test(o)&&!covers(abxA,'fung')){add('mid','培養藥敏',`${tag}：黴菌，評估是否需抗黴菌治療（移生或感染）。`);hit=true}
+  if(hit)continue;
+  if(!abxA.length)add('mid','培養藥敏',`${tag}：目前無使用中抗生素，評估是否需治療（汙染／移生？）。`);
+  else if(days(x.date)<=7&&!abxA.some(m=>m.start&&m.start>x.date))add('mid','培養藥敏',`${tag}${x.sens?'（藥敏：'+x.sens+'）':''}：確認目前 ${abxA.map(m=>m.name).join('、')} 是否涵蓋，或可依藥敏降階。`)}
+
+ /* 11 Statin */
+ const ST=[['atorvastatin',40],['lipitor',40],['atozet',40],['rosuvastatin',20],['crestor',20],['rosuzet',20],['simvastatin',80],['zocor',80],['vytorin',80],['pitavastatin',99],['livalo',99],['pravastatin',99],['mevalotin',99],['fluvastatin',99],['lescol',99],['lovastatin',99]];
+ const stm=actAll(p).find(m=>ST.some(([w])=>low(m.name).includes(w)));
+ const ascvd=onDx(p,/stemi|\bmi\b|cad|stroke|tia|paod|pad|cabg|acs|unstable angina|\bua\b/i),acs=onDx(p,/stemi|acs|unstable angina|\bua\b/i),dm=onDx(p,/^dm|糖尿病/i);
+ let ldl=last(p,'ldl');if(!ldl){const ch=p.dx.find(x=>/高血脂|ldl/i.test(x.t)&&num(x.note)!=null)||p.dx.find(x=>/高血脂|ldl/i.test(x.t)&&/\d/.test(x.t+x.note));const v=ch&&num(String(ch.note||ch.t).replace(/[^\d.]+/,''));if(v!=null)ldl={v,d:''}}
+ const goal=acs?55:ascvd?70:dm?100:null;
+ if(!stm){if(ascvd)add('mid','Statin',`有 ASCVD（${p.dx.filter(x=>x.on&&/stemi|cad|stroke|tia|paod|cabg/i.test(x.t)).map(x=>x.t).join('、')}），未使用 statin：建議起始高強度 statin（atorvastatin 40–80 mg 或 rosuvastatin 20–40 mg），除非有禁忌。`);else if(dm&&c.y>=40&&c.y<=75)add('mid','Statin','DM 且 40–75 歲，未使用 statin：評估起始中至高強度 statin。');else if(ldl&&ldl.v>=190)add('mid','Statin',`LDL ${ldl.v} ≥190，未使用 statin：建議起始高強度 statin。`)}
+ else{const nm=low(stm.name),thr=ST.find(([w])=>nm.includes(w))[1];const nums=String(stm.dose).match(/\d+(\.\d+)?/g)||[];const dose=nums.length?Math.max(...nums.map(Number)):null;
+  if(ascvd&&thr<99&&dose!=null&&dose<thr&&!/#|tab|顆|粒/i.test(stm.dose))add('mid','Statin',`${stm.name} ${stm.dose}：有 ASCVD，非高強度 statin，評估增量至 ${/rosu|crestor|rosuzet/.test(nm)?'rosuvastatin 20–40 mg':'atorvastatin 40–80 mg'}（考量肝腎功能與耐受性）。`);
+  else if(ascvd&&thr===99)add('mid','Statin',`${stm.name}：有 ASCVD，屬中低強度 statin，評估改高強度。`);
+  if(goal&&ldl&&ldl.v>=goal)add('mid','Statin',`LDL ${ldl.v}${ldl.d?'（'+md(ldl.d)+'）':''} 未達目標（${acs?'ACS':ascvd?'CAD／ASCVD':'DM'} <${goal} mg/dL）：評估 statin 增量${/eze|atozet|vytorin|rosuzet/.test(nm)?'或加 PCSK9 抑制劑':'或加 ezetimibe'}。`)}
+ if(ascvd&&!ldl)add('info','Statin','有 ASCVD，尚無 LDL 數值，建議檢驗血脂。');
+ if(stm){const alt=last(p,'alt'),ast=last(p,'ast');const hi=[alt,ast].filter(Boolean).sort((a,b)=>b.v-a.v)[0];if(hi&&days(hi.d)<=7){const lb=hi===alt?'ALT':'AST';if(hi.v>120)add('high','Statin',`${lb} ${hi.v}（${md(hi.d)}）>3×ULN，使用 ${stm.name}：建議暫停或減量，追蹤肝功能並排除其他原因（休克肝、藥物）。`);else if(hi.v>40)add('info','Statin',`${lb} ${hi.v}（${md(hi.d)}）輕度上升，使用 ${stm.name}：持續追蹤（<3×ULN 通常可續用）。`)}}
+ /* 體重每週更新 */
+ {const L=last(p,'bw');const d0=L?L.d:p.doa;const n=days(d0);if(n!=null&&n>=7)add('mid','體重',`體重超過 7 天未更新（上次 ${L?md(L.d)+'：'+L.v+' kg':'入院時 '+(p.bw||'—')+' kg'}）：請更新，會影響 CrCl 與劑量計算。`)}
+ /* 9 Warfarin INR */
+ if(hasW(p,W.warf)){const i=last(p,'inr');if(!i||days(i.d)>3)add('mid','INR',`使用 warfarin，${i?'最近 INR 為 '+md(i.d)+' 的 '+i.v:'尚無 INR 紀錄'}：建議追蹤 INR。`);else if(i.v>4.5)add('high','INR',`INR ${i.v}（${md(i.d)}）>4.5：暫停 warfarin，評估出血與是否給 vitamin K。`);else if(i.v>3)add('mid','INR',`INR ${i.v}（${md(i.d)}）高於目標，評估減量。`);else if(i.v<2)add('mid','INR',`INR ${i.v}（${md(i.d)}）未達治療範圍（2–3），評估調整劑量或銜接。`)}
+ /* 10 TDM */
+ const T=[['vanco','Vancomycin',2,7,10,20,'建議監測 trough（10–20）'],['vpa','Valproate',3,7,50,100,'建議監測 trough（50–100）'],['dig','Digoxin',5,14,null,1.2,'建議監測 trough（<1.2 ng/mL）']];
+ for(const [k,lb,st,win,lo,hi,msg] of T){const ms=fm(p,W[k]).filter(m=>!(k==='vanco'&&(/^125$/.test(String(m.dose).trim())||/po/i.test(m.dose))));if(!ms.length)continue;const m=ms[0],dy=days(m.start)??99,L=lvl(p,k)[0];
+  if(!L||days(L.date)>win){if(dy>=st)add('mid','TDM',`${m.name} 使用中，${L?'最近一次 '+md(L.date)+'（'+L.level+'）':'尚無 TDM'}：${msg}。`)}
+  else{const v=num(L.level);if(v!=null&&((lo!=null&&v<lo)||(hi!=null&&v>hi)))add(k==='dig'&&v>2?'high':'mid','TDM',`${lb} 濃度 ${L.level}（${md(L.date)}）${lo!=null&&v<lo?'偏低':'偏高'}：評估調整劑量。`);
+   if(k==='vanco'&&!d){const cr0=series(p,'cr').filter(r=>r.d<=L.date).pop(),cr1=last(p,'cr');if(cr0&&cr1&&cr1.d>L.date&&cr1.v-cr0.v>=.3)add('mid','TDM',`Vancomycin：TDM 後 SCR ${cr0.v} → ${cr1.v}，建議重測濃度。`)}}}
+ {abxStops(p).filter(o=>o.k==='stop').forEach(o=>add('mid','抗生素',`醫囑（${md(o.d)}）提到 ${o.named?o.m.name:'抗生素'} 停用／不續，但抗生素清單仍為使用中：「${o.l.trim().slice(0,60)}」`))}
+ /* PPI 健保給付：≥2 種抗凝／抗血小板，或 6 個月內胃鏡報告 */
+ {const ppi=actAll(p).filter(m=>/prazole|pantoloc|nexium|losec|takepron|pariet|dexilant|vonoprazan|takecab/i.test(m.name));
+  if(ppi.length){const at=[...new Map(actAll(p).filter(m=>clsOf(m)==='抗凝／抗血小板'&&!/alteplase|actilyse|tenecteplase/i.test(m.name)).map(m=>[low(m.name).split(/[\s(]/)[0],m])).values()];
+   const lim=ymd(new Date(Date.now()-183*864e5));const egd=(p.exam||[]).filter(e=>/胃鏡|egd|panendo|\bpes\b|upper\s*gi\s*endo/i.test(e.type+' '+e.text)&&e.date&&e.date>=lim).sort((a,b)=>b.date.localeCompare(a.date))[0];
+   const pn=ppi.map(m=>m.name).join('、');
+   const LG=logOf(p),dxt=[(LG.length?LG[LG.length-1].text:p.sbar)||'',...p.dx.filter(x=>x.on).map(x=>x.t+' '+(x.note||''))].join('\n');
+   const PDX=[['上消化道出血',/ugi\s*b|ugib|upper\s*gi\s*(tract\s*)?bleed|gi\s*bleed|melena|hematemesis|coffee[-\s]?ground|tarry\s*stool|上消化道出血|消化道出血|解黑便/i],['消化性潰瘍',/peptic\s*ulcer|\bpud\b|\bpu\b|gastric\s*ulcer|\bgu\b|duodenal\s*ulcer|\bdu\b|消化性潰瘍|胃潰瘍|十二指腸潰瘍/i],['GERD／逆流性食道炎',/\bgerd\b|reflux\s*esophagitis|erosive\s*esophagitis|逆流性食道炎|胃食道逆流/i],['Zollinger-Ellison',/zollinger/i]];
+   const hitDx=PDX.filter(([,r])=>r.test(dxt)).map(([n])=>n);
+   if(at.length>=2||egd||hitDx.length)add('info','健保',`${pn}：符合 PPI 健保給付（${[at.length>=2?`併用 ${at.length} 種抗凝／抗血小板：${at.map(m=>m.name).join('、')}`:'',egd?`${md(egd.date)} 胃鏡報告`:'',hitDx.length?`診斷：${hitDx.join('、')}（請確認有內視鏡或病歷佐證）`:''].filter(Boolean).join('；')}）。`);
+   else add('mid','健保',`${pn}：未符合 PPI 健保給付條件（需併用 ≥2 種抗凝／抗血小板、6 個月內有胃鏡報告，或有上消化道出血、消化性潰瘍、GERD 等診斷；目前抗凝／抗血小板 ${at.length} 種${at.length?'：'+at.map(m=>m.name).join('、'):''}）。請確認適應症，或改自費／H2RA。`)}}
+ /* HomeMed 對照住院醫囑 */
+ {const no=[],df=[];(p.home||[]).forEach(h=>{if(hOff(h))return;const c=homeCmp(p,h);if(!c)return;const n=String(h.name).split(/\s*\(/)[0];if(c.s==='none')no.push(n);else if(c.s==='diff'&&!/調整/.test(h.plan||''))df.push(`${n}（${c.why}）`)});
+  if(no.length)add('mid','HomeMed',`HomeMed 有 ${no.length} 項未開立住院醫囑：${no.join('、')}；確認是刻意暫停或漏開，處置可改為「暫停／停用」。`);
+  if(df.length)add('info','HomeMed',`HomeMed 與住院醫囑不同：${df.join('、')}；若為刻意調整，處置可改為「調整」。`)}
+ return A.sort((a,b)=>({high:0,mid:1,info:2}[a.l]-{high:0,mid:1,info:2}[b.l]));
+}
+function lastEF(p){const e=arrify(p.echo).filter(x=>num(x.ef)!=null).sort((a,b)=>String(b.date).localeCompare(String(a.date)))[0];return e?num(e.ef):null}
+function gdmt(p){const ef=lastEF(p);if(!(onDx(p,/hfref/i)||(ef!=null&&ef<=40)))return null;const P4=[['ARNI／ACEI／ARB',W.raasi],['β-blocker',W.bb],['MRA',W.mra],['SGLT2i',W.sglt2]];const it=P4.map(([l,w])=>[l,fm(p,w)]);return {ef,it,miss:it.filter(([,m])=>!m.length).map(([l])=>l)}}
+const pend=(p,al)=>al.filter(a=>a.l!=='info'&&!p.ack[a.t]);
+function level(p,al){const x=pend(p,al);return x.some(a=>a.l==='high')?'h':x.length?'m':'ok'}
+
+/* ---- sidebar ---- */
+function renderSide(){
+ const act=db.patients.filter(p=>p.status==='active').sort((a,b)=>String(a.bed).localeCompare(String(b.bed),undefined,{numeric:true}));
+ const X=act.map(p=>{const c=calc(p),al=alerts(p,c);return {p,c,al,x:pend(p,al)}});
+ const need=X.filter(o=>o.x.length).length,nx=X.reduce((n,o)=>n+o.x.length,0),hx=X.reduce((n,o)=>n+o.x.filter(a=>a.l==='high').length,0);
+ const nabx=act.reduce((n,p)=>n+p.abx.filter(isAct).length,0),ntdm=X.reduce((n,o)=>n+o.al.filter(a=>a.g==='TDM'&&!o.p.ack[a.t]).length,0);
+ const IC={dash:['M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z','#fbe3ef','#9e4580'],list:['M4 6h16M4 12h16M4 18h10','#ffeccc','#9a5b00'],alerts:['M6 16V11a6 6 0 0 1 12 0v5l2 2H4zM10 21h4','#fde0e4','#b3304a'],abx:['M12 3l7 3v6c0 4-3 7-7 9-4-2-7-5-7-9V6z','#e1ecfb','#2a5a96'],tdm:['M12 3c3 4 6 7 6 11a6 6 0 0 1-12 0c0-4 3-7 6-11z','#ddf2e6','#24704a'],io:['M12 4v11M7 10l5 5 5-5M5 20h14','#ece4fb','#5b3fa0']};
+ const N=[['dash','今日總覽','需給建議的床位',need,need?'h':''],['list','床位清單','在床／已轉出',act.length,''],['alerts','提醒清單','依類別查看',nx,hx?'h':''],['abx','抗生素追蹤','天數、腎功能、培養',nabx,''],['tdm','TDM 追蹤','Vanco、VPA、Digoxin',ntdm,ntdm?'h':''],['io','匯出／備份','備份檔、還原',null,'']];
+ $('nav').innerHTML=N.map(([k,l,d,n,c])=>`<button data-act="page" data-pg="${k}" aria-current="${ui.page===k}"><span class="ic" style="background:${IC[k][1]};color:${IC[k][2]}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${IC[k][0]}"/></svg></span><span><b>${l}</b><small>${d}</small></span>${n!=null?`<span class="tag ${c}">${n}</span>`:''}</button>`).join('');
+ $('plist').innerHTML=X.map(({p,c,x})=>{const h=x.filter(a=>a.l==='high').length;return `<button class="pc" data-act="sel" data-id="${esc(p.id)}" aria-current="${ui.page==='p'&&p.id===ui.sel}"><b>${esc(String(p.bed).replace('CCU-',''))}</b><strong>${esc(p.name||'（未命名）')}</strong><em>${h?`<span class="badge h">${h}</span>`:''}${x.length-h?`<span class="badge m">${x.length-h}</span>`:''}</em></button>`}).join('')||'<p class="note">尚無在床病人</p>';
+ $('meta').innerHTML=`<span>${TODAY}</span><span>${need} 床需給建議</span><button class="btn sm pri" data-act="newP">＋ 新增病人</button>`;
+}
+
+/* ---- dashboard ---- */
+function facts(p,c){const cs=chads(p,c);const f=[`Day ${days(p.doa)}`,`${c.y??'—'} 歲 ${p.sex}`,`CrCl ${f0(c.crcl)}`];const out=f.map(x=>`<span class="fact">${esc(x)}</span>`);if(sbarDate(p)!==TODAY)out.push(`<span class="fact" style="background:var(--midbg);color:var(--mid)">交班未更新${sbarDate(p)?'（'+md(sbarDate(p))+'）':''}</span>`);
+ if(c.dial)out.push(`<span class="fact d" style="font-weight:700">${esc(dialLabel(p))}</span>`);if(cs.af)out.push(`<span class="fact d">CHA₂DS₂-VASc ${cs.s}</span>`);
+ p.dev.filter(x=>x.on&&/ecmo|iabp|endo|ttm/i.test(x.t)).forEach(x=>out.push(`<span class="fact d">${esc(x.t)}</span>`));return out.join('')}
+function alertList(p,al,showInfo=true){const L=al.filter(a=>showInfo||a.l!=='info');return L.length?`<ul class="al">${L.map(a=>{const dn=!!p.ack[a.t];return `<li class="${a.l}${dn?' done':''}"><i>${{high:'優先',mid:'注意',info:'提醒'}[a.l]}</i><span><b class="cat">${esc(a.g||'')}</b>${esc(a.t)}</span>${a.l==='info'?'<b></b>':`<button data-act="ack" data-id="${esc(p.id)}" data-k="${esc(a.t)}">${dn?'取消':'已處理'}</button>`}</li>`}).join('')}</ul>`:'<p class="sub">目前沒有需要處理的提醒。</p>'}
+function renderDash(){
+ const act=db.patients.filter(p=>p.status==='active').map(p=>{const c=calc(p),al=alerts(p,c);return {p,c,al,lv:level(p,al),x:pend(p,al)}});
+ const byBed=Object.fromEntries(act.map(o=>[o.p.bed,o]));
+ const extra=act.filter(o=>!BEDS.includes(o.p.bed)).map(o=>o.p.bed);
+ const cats={};act.forEach(o=>o.x.forEach(a=>cats[a.g]=(cats[a.g]||0)+1));if(ui.cat&&!cats[ui.cat])ui.cat='';
+ if(ui.cat)act.forEach(o=>o.x=o.x.filter(a=>a.g===ui.cat));
+ const need=act.filter(o=>o.x.length).sort((a,b)=>(b.x.filter(z=>z.l==='high').length*3+b.x.length)-(a.x.filter(z=>z.l==='high').length*3+a.x.length));
+ const clear=act.filter(o=>!o.x.length);
+ const nx=act.reduce((n,o)=>n+o.x.length,0);
+ const ad=arcDue();
+ $('main').innerHTML=`${ad?`<div class="card" style="border:2px solid var(--mid);background:var(--midbg);display:flex;gap:12px;align-items:center;flex-wrap:wrap"><div style="flex:1 1 260px"><b style="font-size:17px">📦 請匯出 ${esc(ad.pm.replace('-','/'))} 轉出病人資料</b><div class="sub">上個月轉出 ${ad.n} 位。匯出到年度 Excel 與封存檔，轉出超過 ${ARC_KEEP} 個月的病人可順便移出 App。</div></div><button class="btn pri" data-act="arcExp">匯出轉出病人</button><button class="btn" data-act="arcLater">今天先不要</button></div>`:''}<div class="hero"><div><div class="eyebrow">今日總覽 · ${TODAY}</div><h2>${ui.cat?`「${esc(ui.cat)}」有 ${need.length} 床需要處理`:need.length?`今天有 ${need.length} 床需要給建議`:'今天各床暫無待處理提醒'}</h2><p>依腎功能、抗血栓、電解質與交互作用規則自動整理；處理完按「已處理」即從清單移除。</p><div style="margin-top:14px"><button class="btn pri" data-act="handAll">複製全病房摘要</button></div></div><svg viewBox="0 0 180 160" aria-hidden="true"><circle cx="90" cy="82" r="72" class="hc" opacity=".85"/><rect x="52" y="34" width="76" height="98" rx="12" fill="#fff" stroke="#ecc6dc" stroke-width="3"/><rect x="72" y="26" width="36" height="16" rx="7" fill="#e6a6cc"/><path d="M62 82h14l6-14 9 26 7-16 4 4h16" fill="none" stroke="#b0508b" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/><path d="M64 108h40M64 118h28" stroke="#f1d6e5" stroke-width="5" stroke-linecap="round"/><g transform="rotate(-35 140 120)"><rect x="122" y="111" width="38" height="18" rx="9" fill="#fff" stroke="#d99ac0" stroke-width="3"/><path d="M141 111v18" stroke="#d99ac0" stroke-width="3"/><rect x="123.5" y="112.5" width="17.5" height="15" rx="7.5" fill="#f3c2dc"/></g><path d="M36 40l3 7 7 3-7 3-3 7-3-7-7-3 7-3z" fill="#f5c86a"/><path d="M150 30l2 5 5 2-5 2-2 5-2-5-5-2 5-2z" fill="#f5c86a"/><circle cx="40" cy="118" r="5" fill="#cfe8d8"/><circle cx="152" cy="70" r="4" fill="#f9d3dc"/></svg></div>
+ <dl class="kpi"><div><dt>在床</dt><dd>${act.length}</dd></div><div class="${need.length?'r':''}"><dt>需給建議</dt><dd>${need.length}</dd></div><div class="a"><dt>未處理提醒</dt><dd>${nx}</dd></div><div><dt>透析（HD／SLED／CRRT／PD）</dt><dd>${act.filter(o=>o.c.dial).length}</dd></div><div><dt>ECMO／IABP</dt><dd>${act.filter(o=>on(o.p,/ecmo|iabp/i)).length}</dd></div><div><dt>今日已查房</dt><dd>${act.filter(o=>o.p.seen===TODAY).length}/${act.length}</dd></div><div class="${act.some(o=>sbarDate(o.p)!==TODAY)?'a':''}"><dt>今日交班已更新</dt><dd>${act.filter(o=>sbarDate(o.p)===TODAY).length}/${act.length}</dd></div></dl>
+ <div class="beds">${[...BEDS,...extra].map(b=>{const o=byBed[b];if(!o)return `<div class="bed"><b>${b.replace('CCU-','')}</b><span>空床</span></div>`;const h=o.x.filter(z=>z.l==='high').length;return `<button class="bed ${o.lv}" data-act="sel" data-id="${esc(o.p.id)}"><b>${esc(b.replace('CCU-',''))}${o.p.seen===TODAY?' ✓':''}</b><span>${esc(o.p.name)}</span><span class="bdx">${esc(mainDx(o.p))}</span><span>${o.x.length?`${h?'優先 '+h+' · ':''}待處理 ${o.x.length}`:'無待處理'}</span></button>`}).join('')}</div>
+ ${(()=>{const G={};act.forEach(o=>dxTags(o.p).forEach(t=>(G[t]=G[t]||[]).push(o.p.bed)));const E=Object.entries(G).sort((a,b)=>b[1].length-a[1].length);return E.length?`<div class="card" style="margin-bottom:18px"><div class="ch"><h3>依診斷查看</h3><span class="sub">點一下列出是哪幾床</span></div><div class="chips">${E.map(([t,b])=>`<button class="dxc${DXFIX.includes(t)?'':' dyn'}" data-act="dxf" data-d="${esc(t)}" ${DXFIX.includes(t)?'':'title="依診斷自動新增"'}><b>${esc(t)}</b> <span>${b.length} 床</span><small>${esc(b.map(x=>String(x).replace('CCU-','')).join('、'))}</small></button>`).join('')}</div></div>`:''})()}
+ <div class="legend"><span><i style="background:var(--hi)"></i>有優先提醒</span><span><i style="background:var(--mid)"></i>有注意事項</span><span><i style="background:light-dark(#3d8a5a,#6fcf97)"></i>無待處理</span><span>✓ 今日已查房</span></div>
+ <div class="catf" role="group" aria-label="依類別篩選"><button data-act="cat" data-c="" aria-pressed="${!ui.cat}">全部</button>${Object.entries(cats).map(([g,n])=>`<button data-act="cat" data-c="${esc(g)}" aria-pressed="${ui.cat===g}">${esc(g)} ${n}</button>`).join('')}</div>
+ <div class="plst">${need.map(o=>`<article class="pr ${o.lv}"><div class="prh"><h3>${esc(o.p.bed)} · ${esc(o.p.name)}<small>${esc(mainDx(o.p))}</small></h3><div class="pact"><button class="btn sm" data-act="seen" data-id="${esc(o.p.id)}">${o.p.seen===TODAY?'✓ 已查房':'標記已查房'}</button><button class="btn sm pri" data-act="sel" data-id="${esc(o.p.id)}">開啟病歷</button></div></div><div class="facts">${facts(o.p,o.c)}</div>${alertList(o.p,o.x,false)}</article>`).join('')}</div>
+ ${clear.length?`<h3 class="sec">無待處理（${clear.length} 床）</h3><div class="clear">${clear.map(o=>`<button class="btn" data-act="sel" data-id="${esc(o.p.id)}">${esc(o.p.bed)} ${esc(o.p.name)}${o.p.seen===TODAY?' ✓':''}</button>`).join('')}</div>`:''}
+ <p class="note" style="margin-top:24px">提醒依常見仿單與指引規則產生，僅供查房參考；用藥決策請依院內規範與臨床判斷。</p>`;
+}
+
+
+/* ---- SBAR 解析 ---- */
+function parseSbar(t){const sec={S:[],B:[],A:[],R:[]};let cur=null;
+ for(const raw of String(t||'').split(/\r?\n/)){const m=raw.match(/^\s*([SBAR])\s*[:：]\s*(.*)$/i);if(m){cur=m[1].toUpperCase();if(m[2].trim())sec[cur].push(m[2]);continue}if(cur)sec[cur].push(raw)}
+ const nl=sec.B.map(x=>x.trim()).filter(Boolean);let hx=nl.length>=2?nl:nl.join(' ').split(/，|；|、|#\.?|,\s+/);
+ hx=hx.map(x=>x.replace(/^[-•*#.\s]+/,'').trim()).filter(x=>x&&!/^\d{1,3}\s*(y\/?o|歲)?\s*[MF男女]?$/i.test(x)&&!/^\d{1,3}\s*(y\/?o)?\s*(male|female)$/i.test(x));
+ const at=sec.A.join('\n');const adx=[];
+ let parts;if(/#/.test(at))parts=at.split(/(?:^|[\n\s；;，,])#\.?\s*(?=\S)/);else if(/(?:^|\s)\d+\.\s+[A-Za-z]/.test(at))parts=at.split(/(?:^|\s)\d+\.\s+(?=[A-Za-z])/);else if(/(?:^|\s)-\s*[A-Za-z]/.test(at)&&!/->/.test(at.split('\n')[0]))parts=at.split(/(?:^|\s)-\s*(?=[A-Za-z])/);else parts=[at];
+ for(const chunk of parts.map(x=>x.trim().replace(/^[\n\s；;，,]+|[\s；;，,]+$/g,'')).filter(Boolean)){const ls=chunk.split(/\n/).map(x=>x.trim()).filter(Boolean);if(!ls.length)continue;const head=ls[0].replace(/^[-•]\s*/,'').replace(/\s+-\s+.*$/,'').trim();const det=[...ls.slice(1),...(ls[0].includes(' - ')?[ls[0].slice(ls[0].indexOf(' - ')+3)]:[])].map(x=>x.replace(/^(->|-|•)\s*/,'').trim()).filter(Boolean);if(head)adx.push({text:head,det})}
+ if(!adx.length&&at.trim())adx.push({text:at.trim().split(/\n/)[0],det:[]});
+ return {hx,adx,R:sec.R.map(x=>x.trim()).filter(Boolean)}}
+const shortDx=s=>{let x=String(s||'').split(/\s+s\/p\s+|\s*-?>\s*|[；;]|\s{2,}-/i)[0].replace(/[，,\s]+$/,'').replace(/\s*\([^)]*\)\s*$/,'').trim();return x.length>90?x.slice(0,88)+'…':x};
+const logOf=p=>(Array.isArray(p.sbarLog)?p.sbarLog:[]).slice().sort((a,b)=>String(a.date).localeCompare(String(b.date)));
+const LGK={ns:['nurseLog','護理交班'],nr:['nrecLog','護理紀錄'],od:['orderLog','醫囑（非藥囑說明）']};
+const lgOf=(p,k)=>(Array.isArray(p[k])?p[k]:[]).slice().sort((a,b)=>String(a.date).localeCompare(String(b.date)));
+const NKW=/(發燒|發熱|fever|febrile|hypotension|低血壓|hypertension|bradycardia|心搏過緩|tachycardia|心跳快|hypoglycemia|低血糖|hyperglycemia|高血糖|tarry\s*stool|melena|黑便|血便|hematochezia|bleeding|出血|desaturation|desat|apnea|seizure|抽搐|躁動|agitation|delirium|譫妄|confus\w*|嘔吐|vomit\w*|diarrhea|腹瀉|rash|皮疹|itch\w*|搔癢|過敏|allerg\w*|oliguria|尿少|無尿|anuria|疼痛|chest\s*pain|胸痛|跌倒|\bfall\b|self[-\s]?extubation|自拔|拔管|\bAF\b|\bVT\b|\bVF\b|\bCPR\b|arrest|休克|shock|呼吸喘|dyspnea|SpO2\s*\d+%?)/gi;
+const hlNs=t=>esc(t).replace(NKW,m=>`<mark>${m}</mark>`);
+function abxStops(p){const E=lgOf(p,'orderLog').filter(x=>x.date>=ymd(new Date(Date.now()-864e5)));if(!E.length)return [];const lines=E.flatMap(x=>String(x.text).split(/\r?\n/).map(l=>({d:x.date,l})));const out=[];
+ p.abx.forEach((m,i)=>{if(!isAct(m))return;const tk=hTok(m.name);if(!tk.size)return;
+  for(const {d,l} of lines){const lt=hTok(l);const named=[...tk].some(w=>lt.has(w));const gen=/abx|antibiotic|抗生素/i.test(l);if(!named&&!gen)continue;
+   if(/跳停|不續|停用|停止|停藥|\bd\s*\/\s*c\b|\bdc\b|discontinu|\bstop/i.test(l)){out.push({i,m,d,l,k:'stop',named});break}
+   if(named&&/until|use\s*to|用到|使用至|用至|共\s*\d+\s*天|x\s*\d+\s*d/i.test(l)){out.push({i,m,d,l,k:'until',named});break}}});
+ return out.filter(o=>o.named||!out.some(x=>x.named))}
+function sbarOf(p){const L=logOf(p);const last=L[L.length-1];const r=parseSbar(last?last.text:p.sbar);if(!r.hx.length){for(let i=L.length-2;i>=0;i--){const h=parseSbar(L[i].text).hx;if(h.length){r.hx=h;r.hxFrom=L[i].date;break}}}r.date=last?last.date:'';return r}
+const sbarDate=p=>{const L=logOf(p);return L.length?L[L.length-1].date:''};
+function mainDx(p){const a=sbarOf(p).adx[0];return a?shortDx(a.text):(p.dx.filter(c=>c.on).slice(0,3).map(c=>c.t).join('、')||'')}
+const DXR=[['HFrEF',/hfref|hf\s?r\s?ef|reduced\s+(lv)?ef/i],['HFpEF',/hfpef|hpef|preserved\s+(lv)?ef/i],['STEMI',/(?<![nN])stemi|\bste\b|st[- ]segment elevation|(?<!non[- ])st[- ]elevation/i],['NSTEMI',/nstemi|non[- ]st[- ]?(segment )?elevation/i],['Unstable angina',/unstable angina|\buap\b/i],['CAD',/\bcad\b|v-?cad|vessel (cad|disease)|cabg|\bpci\b/i],['AF',/a-?fib|\baf\b|afrvr|atrial fibrillation|atrial flutter/i],['心因性休克',/cardiogenic shock/i],['OHCA／IHCA',/ohca|ihca|cpcr|cardiac arrest/i],['敗血症／菌血症',/sepsis|septic|bacter[a]?emia/i],['ESRD／透析',/esrd|\bh\/d\b|hemodialysis|cvvh|sled/i],['AKI',/\baki\b|acute kidney injury|cardiorenal/i],['CKD',/\bckd\s?\d?\b|chronic kidney/i],['瓣膜疾病',/stenosis|regurgitation|tavi|ptav|valv/i],['PAOD',/paod|\bpad\b|limb ischemia/i],['中風／顱內出血',/\bcva\b|stroke|\bich\b|\bsdh\b|\bsde\b|\bsah\b|hydrocephalus/i],['消化道出血',/gi\s*bleed|ugi\s*bleed|ugib|lgib|melena|hematochezia|tarry stool|血便/i],['肺炎',/pneumonia|\bhap\b|\bvap\b/i],['腹腔感染',/abdominal infection|intra-?abdominal|peritonitis|cholangitis|cholecystitis|liver abscess|appendicitis|\biai\b|腹膜炎|膽道炎/i],['泌尿道感染',/\buti\b|urinary tract infection|pyelonephritis|泌尿道感染/i],['CDI',/\bcdi\b|c\.?\s?diff/i],['VT／VF',/\bvt\b|\bvf\b|ventricular (tachy|fib)/i],['心衰竭（未分型）',/\badhf\b|heart failure|\bhf\b|心衰竭/i],['BPH',/\bbph\b|prostatic hyperplasia/i],['AV block／節律器',/\bavb\b|av block|\btpm\b|pacemaker|\bsss\b|\bicd\b/i],['肝功能異常',/shock liver|hepatitis|cirrhosis/i],['DM',/\bdm\b|diabetes|糖尿病/i],['HTN',/\bhtn\b|hypertension|高血壓/i],['高血脂',/hyperlipidemia|dyslipidemia|hypercholesterol|\bhlp\b|高血脂/i],['抽菸',/smoker|smoking|\bppd\b|cigarette|抽菸|吸菸/i],['酗酒',/alcohol|\betoh\b|drinker|酗酒|喝酒/i],['COPD',/\bcopd\b/i],['氣喘',/asthma|氣喘/i]];
+const DXFIX=DXR.map(x=>x[0]);
+const dynLabel=s=>{let x=String(s||'').replace(/^[-•#.\s]+/,'').replace(/^\d+[.)、]\s*/,'').split(/[,，;；(（]|\s+(?:with|s\/p|due to|post|complicated|and|under|on|for|->|>)\s+|->|>>/i)[0].replace(/\s+[A-D0-9+]+$/,'').replace(/^(left|right|bil(ateral)?)\s+/i,'').trim();if(/y\/?o|歲|\b(wo)?man\b|\b(fe)?male\b|男性|女性|denied|no known|\b(use|under|bid|qd|tid|mg)\b|^\d/i.test(x)||/^(LM|LAD|LCX|RCA|OM\d?|diagonal|D\d|PDA|PL|RI)$/i.test(x))return '';return x.length>=2&&x.length<=28&&!/^[\d\s\/.:-]+$/.test(x)?x:''};
+function dxTags(p){const sb=sbarOf(p);const items=[...sb.adx.map(a=>a.text),...sb.hx,...p.dx.filter(c=>c.on&&!/^UA$|^TG/i.test(c.t)).map(c=>(c.t+' '+(c.note||'')).trim())];const dev=p.dev.filter(c=>c.on&&/hd|sled|cvvh/i.test(c.t)).map(c=>c.t).join(' ');const txt=items.join(' \n ')+' '+dev;
+ const out=DXR.filter(([,re])=>re.test(txt)).map(([l])=>l);const ef=lastEF(p);if(ef!=null&&ef<=40&&!out.includes('HFrEF'))out.unshift('HFrEF');if(/\b(AS|MR|TR|AR)\b/.test(txt)&&!out.includes('瓣膜疾病'))out.push('瓣膜疾病');if((out.includes('HFrEF')||out.includes('HFpEF'))&&out.includes('心衰竭（未分型）'))out.splice(out.indexOf('心衰竭（未分型）'),1);
+ for(const it of items){if(DXR.some(([,re])=>re.test(it))||/\b(AS|MR|TR|AR)\b/.test(it))continue;const l=dynLabel(it);if(l&&!out.some(o=>o.toLowerCase()===l.toLowerCase()))out.push(l)}
+ return out}
+function dxCard(p){const sb=sbarOf(p),tg=dxTags(p);if(!sb.adx.length&&!sb.hx.length&&!tg.length)return '';
+ return `<div class="card"><div class="ch"><h3>診斷（自動擷取自 SBAR${sb.date?' · '+md(sb.date):''}）</h3><button class="btn sm" data-act="tab" data-t="sbar">編輯 SBAR</button></div>
+ ${sb.adx.length?`<b class="sub">本次入院診斷（A）</b><ol class="adx">${sb.adx.map((a,i)=>`<li>${i===0?'<span class="pill t">主要</span> ':''}<b>${esc(a.text)}</b>${a.det.length?`<ul>${a.det.map(d=>`<li>${esc(d)}</li>`).join('')}</ul>`:''}</li>`).join('')}</ol>`:''}
+ ${sb.hx.length?`<b class="sub">過去病史（B）</b><div class="chips" style="margin:6px 0 12px">${sb.hx.map(h=>`<span class="fact">${esc(h)}</span>`).join('')}</div>`:''}
+ ${tg.length?`<b class="sub">診斷標籤（用於依診斷篩選）</b><div class="chips" style="margin-top:6px">${tg.map(t=>`<button class="fact d" data-act="dxf" data-d="${esc(t)}">${esc(t)}</button>`).join('')}</div>`:''}</div>`}
+function sbarPrev(p){const sb=sbarOf(p);return `<b>擷取結果</b><p class="note" style="margin:2px 0 8px">B 段每一行＝過去病史；A 段「#」開頭＝入院診斷（第一項為主要診斷），「->」開頭＝補充細節。</p>${sb.adx.length?`<ol class="adx">${sb.adx.map((a,i)=>`<li>${i===0?'<span class="pill t">主要</span> ':''}${esc(a.text)}${a.det.length?` <span class="sub">（${a.det.length} 項細節）</span>`:''}</li>`).join('')}</ol>`:'<p class="sub">尚未偵測到 A 段診斷（請用「A:」開頭，診斷前加「#」）。</p>'}${sb.hx.length?`<b class="sub">過去病史${sb.hxFrom!==undefined?'（沿用 '+(sb.hxFrom?md(sb.hxFrom):'先前')+' 的 B 段）':''}</b><div class="chips">${sb.hx.map(h=>`<span class="fact">${esc(h)}</span>`).join('')}</div>`:''}<div class="chips" style="margin-top:8px">${dxTags(p).map(t=>`<span class="fact d">${esc(t)}</span>`).join('')}</div>`}
+
+/* ---- HR / BP 曲線 ---- */
+let vro=null;
+function drawVitals(){const el=$('vchart'),p=P();if(!el||!p)return;const W=Math.max(320,el.clientWidth||700);
+ const hr=series(p,'hr');const bpv=p.flow.v.bp||{};const bp=Object.keys(bpv).sort().map(d=>{const m=String(bpv[d]).match(/(\d{2,3})\s*\/\s*(\d{2,3})/);return m?{d,s:+m[1],di:+m[2]}:null}).filter(Boolean);
+ const ds=[...new Set([...hr.map(x=>x.d),...bp.map(x=>x.d)])].sort();if(!ds.length){el.innerHTML='<p class="sub">在每日紀錄填入 HR、BP（例如 116/46）後會自動畫出曲線。</p>';return}
+ const L=48,R=18,T=26,B=40,H=220,iw=W-L-R,X=i=>L+(ds.length===1?iw/2:i*iw/(ds.length-1));
+ const chart=(title,lines,lo,hi,band,ref)=>{const vals=lines.flatMap(l=>l.pts.map(p=>p.v));let mn=Math.min(lo,...vals),mx=Math.max(hi,...vals);mn=Math.floor((mn-5)/10)*10;mx=Math.ceil((mx+5)/10)*10;const Y=v=>T+(mx-v)/(mx-mn)*(H-T-B);
+  const tk=[];const st=(mx-mn)>100?40:20;for(let v=Math.ceil(mn/st)*st;v<=mx;v+=st)tk.push(v);
+  let g=`<text x="${L}" y="12" class="vt">${title}</text>`;
+  if(band)g+=`<rect x="${L}" y="${Y(band[1])}" width="${iw}" height="${Y(band[0])-Y(band[1])}" class="vband"/>`;
+  g+=tk.map(v=>`<line x1="${L}" x2="${W-R}" y1="${Y(v)}" y2="${Y(v)}" class="vgrid"/><text x="${L-8}" y="${Y(v)+4}" text-anchor="end" class="vax">${v}</text>`).join('');
+  (ref||[]).forEach(v=>g+=`<line x1="${L}" x2="${W-R}" y1="${Y(v)}" y2="${Y(v)}" class="vref"/><text x="${W-R}" y="${Y(v)-4}" text-anchor="end" class="vax">${v}</text>`);
+  const step=Math.max(1,Math.ceil(ds.length/Math.floor(iw/56)));
+  g+=ds.map((d,i)=>i%step===0||i===ds.length-1?`<text x="${X(i)}" y="${H-8}" text-anchor="middle" class="vax">${md(d)}</text>`:'').join('');
+  for(const l of lines){const pts=l.pts.map(p=>[X(ds.indexOf(p.d)),Y(p.v),p.v]);if(pts.length>1)g+=`<polyline points="${pts.map(q=>q[0].toFixed(1)+','+q[1].toFixed(1)).join(' ')}" fill="none" stroke="${l.c}" stroke-width="2.5" stroke-linejoin="round"/>`;
+   g+=pts.map(q=>`<circle cx="${q[0]}" cy="${q[1]}" r="4.5" fill="${l.c}" stroke="var(--card)" stroke-width="2"/>${ds.length<=14?`<text x="${q[0]}" y="${q[1]+(l.below?18:-9)}" text-anchor="middle" class="vv" fill="${l.c}">${q[2]}</text>`:''}`).join('');
+  }
+  if(lines.length>1)lines.forEach((l,i)=>{const x=W-R-(lines.length-i)*64;g+=`<line x1="${x}" x2="${x+18}" y1="8" y2="8" stroke="${l.c}" stroke-width="3"/><text x="${x+24}" y="12" class="vl" fill="${l.c}">${l.n}</text>`});
+  return `<svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" role="img" aria-label="${title}">${g}</svg>`};
+ el.innerHTML=(hr.length?chart('HR（bpm）',[{n:'HR',c:'var(--teal)',pts:hr}],60,100,[60,100],null):'<p class="sub">尚無 HR 紀錄</p>')+
+  (bp.length?chart('BP（mmHg）',[{n:'SBP',c:'var(--teal)',pts:bp.map(x=>({d:x.d,v:x.s}))},{n:'DBP',c:'var(--inf)',below:true,pts:bp.map(x=>({d:x.d,v:x.di}))}],50,150,null,[90,140]):'<p class="sub">尚無 BP 紀錄（格式：收縮壓/舒張壓，例如 116/46）</p>');
+ if(!vro){vro=new ResizeObserver(()=>{clearTimeout(vro.t);vro.t=setTimeout(drawVitals,120)})}vro.disconnect();vro.observe(el)}
+
+/* ---- list pages ---- */
+const rowsAct=()=>db.patients.filter(p=>p.status==='active').map(p=>{const c=calc(p),al=alerts(p,c);return {p,c,al,x:pend(p,al),cs:chads(p,c)}});
+function renderList(){const q=ui.q.trim().toLowerCase();
+ const R=db.patients.filter(p=>p.status===ui.view).filter(p=>!ui.dxf||dxTags(p).includes(ui.dxf)).filter(p=>!q||JSON.stringify([p.bed,p.name,p.chart,p.dx.filter(c=>c.on),p.dev.filter(c=>c.on),p.meds,p.abx,p.sbar,p.notes]).toLowerCase().includes(q)).map(p=>{const c=calc(p),al=alerts(p,c),x=pend(p,al),cs=chads(p,c);return {p,c,x,cs,h:x.filter(a=>a.l==='high').length}});
+ const C=[['bed','床位',o=>o.p.bed],['name','姓名',o=>o.p.name],['mdx','主要入院診斷',o=>mainDx(o.p)],['sb','交班',o=>sbarDate(o.p)],['age','年齡',o=>o.c.y??-1,1],['day','Day',o=>days(o.p.doa)??-1,1],['crcl','CrCl',o=>o.c.crcl??-1,1],['dial','透析',o=>o.c.dial||''],['chads','CHA₂DS₂-VASc',o=>o.cs.af?o.cs.s:-1,1],['sup','支持',o=>o.p.dev.filter(d=>d.on&&/ecmo|iabp|endo|ttm/i.test(d.t)).map(d=>d.t).join(' ')],['pend','待處理',o=>o.h*10+o.x.length,1],['seen','今日查房',o=>o.p.seen===TODAY?1:0,1]];
+ const sk=ui.sk||'bed',sd=ui.sd||1,col=C.find(c=>c[0]===sk)||C[0];
+ R.sort((a,b)=>{const x=col[2](a),y=col[2](b);return (typeof x==='number'?x-y:String(x).localeCompare(String(y),undefined,{numeric:true}))*sd});
+ const td=(o,k)=>({bed:`<b style="color:var(--teal)">${esc(o.p.bed)}</b>`,name:esc(o.p.name||'—'),mdx:`<span class="mdx" title="${esc(mainDx(o.p))}">${esc(mainDx(o.p))}</span>`,sb:sbarDate(o.p)===TODAY?'<span class="pill t">今日</span>':`<span class="pill m">${sbarDate(o.p)?esc(md(sbarDate(o.p))):'未填'}</span>`,age:`${o.c.y??'—'} ${esc(o.p.sex)}`,day:days(o.p.doa)??'—',crcl:`<span style="${o.c.crcl!=null&&o.c.crcl<30?'color:var(--hi);font-weight:700':''}">${f0(o.c.crcl)}</span>`,dial:o.c.dial?`<span class="pill h">${esc(dialLabel(o.p))}</span>`:'',chads:o.cs.af?o.cs.s:'',sup:esc(col&&o.p.dev.filter(d=>d.on&&/ecmo|iabp|endo|ttm/i.test(d.t)).map(d=>d.t).join('、')),pend:`${o.h?`<span class="badge h">優先 ${o.h}</span> `:''}${o.x.length-o.h?`<span class="badge m">注意 ${o.x.length-o.h}</span>`:''}${o.x.length?'':'<span class="badge ok">—</span>'}`,seen:o.p.seen===TODAY?'✓':''}[k]);
+ $('main').innerHTML=`<div class="dh"><div><div class="eyebrow">床位清單</div><h2>${ui.dxf?esc(ui.dxf)+'：':''}${ui.view==='active'?'目前在床':'已轉出'} ${R.length} 位${q?`（搜尋「${esc(ui.q)}」）`:''}</h2><p>點欄位標題排序，點一列開啟病歷。</p></div><div class="seg2" role="group" aria-label="名單"><button data-act="view" data-v="active" aria-pressed="${ui.view==='active'}">目前在床</button><button data-act="view" data-v="archived" aria-pressed="${ui.view==='archived'}">已轉出</button></div></div>
+ ${(()=>{const G={};db.patients.filter(p=>p.status===ui.view).forEach(p=>dxTags(p).forEach(t=>G[t]=(G[t]||0)+1));const E=Object.entries(G).sort((a,b)=>b[1]-a[1]);return `<div class="catf" role="group" aria-label="依診斷篩選"><button data-act="dxf" data-d="" aria-pressed="${!ui.dxf}">全部診斷</button>${E.map(([t,n])=>`<button data-act="dxf" data-d="${esc(t)}" aria-pressed="${ui.dxf===t}">${esc(t)} ${n}</button>`).join('')}</div>`})()}
+ ${R.length?`<div class="scroll"><table class="lst"><thead><tr>${C.map(([k,l,,n])=>`<th class="${n?'n':''}"><button data-act="sort" data-k="${k}" aria-sort="${sk===k?(sd>0?'ascending':'descending'):'none'}">${l}</button></th>`).join('')}</tr></thead><tbody>${R.map(o=>`<tr data-act="sel" data-id="${esc(o.p.id)}">${C.map(([k,,,n])=>`<td class="${n?'n':''}">${td(o,k)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`:'<p class="empty">沒有符合的病人</p>'}`}
+function renderAlerts(){const X=rowsAct();const all=[];X.forEach(o=>o.x.forEach(a=>all.push({...a,o})));
+ const cats={};all.forEach(a=>cats[a.g]=(cats[a.g]||0)+1);if(ui.cat&&!cats[ui.cat])ui.cat='';const L=all.filter(a=>!ui.cat||a.g===ui.cat).sort((a,b)=>(a.l==='high'?0:1)-(b.l==='high'?0:1)||String(a.o.p.bed).localeCompare(String(b.o.p.bed),undefined,{numeric:true}));
+ $('main').innerHTML=`<div class="dh"><div><div class="eyebrow">提醒清單</div><h2>${ui.cat?esc(ui.cat)+'：':''}${L.length} 則待處理</h2><p>按「已處理」即從清單移除；數值或用藥改變時會重新出現。</p></div></div>
+ <div class="catf" role="group" aria-label="依類別篩選"><button data-act="cat" data-c="" aria-pressed="${!ui.cat}">全部 ${all.length}</button>${Object.entries(cats).map(([g,n])=>`<button data-act="cat" data-c="${esc(g)}" aria-pressed="${ui.cat===g}">${esc(g)} ${n}</button>`).join('')}</div>
+ ${L.length?`<table class="stack"><thead><tr><th>床位</th><th>類別</th><th>提醒</th><th></th></tr></thead><tbody>${L.map(a=>`<tr><td data-l="床位"><button class="btn sm" data-act="sel" data-id="${esc(a.o.p.id)}">${esc(a.o.p.bed)} ${esc(a.o.p.name)}</button></td><td data-l="類別"><span class="pill ${a.l==='high'?'h':'m'}">${esc(a.g)}</span></td><td data-l="提醒">${esc(a.t)}</td><td class="act"><button data-act="ack" data-id="${esc(a.o.p.id)}" data-k="${esc(a.t)}">已處理</button></td></tr>`).join('')}</tbody></table>`:'<p class="empty">沒有待處理的提醒</p>'}`}
+function renderAbx(){const X=rowsAct();const L=[];X.forEach(o=>o.p.abx.filter(isAct).forEach(m=>L.push({m,o})));L.sort((a,b)=>String(a.o.p.bed).localeCompare(String(b.o.p.bed),undefined,{numeric:true}));
+ const cx=p=>{const c=p.cx.slice().sort((a,b)=>String(b.date).localeCompare(String(a.date)))[0];return c?`${md(c.date)} ${c.src||''} ${c.org||''}${c.sens?'（'+c.sens+'）':''}`:'—'};
+ $('main').innerHTML=`<div class="dh"><div><div class="eyebrow">抗生素追蹤</div><h2>使用中 ${L.length} 項抗生素</h2><p>第 7 天起標示，提醒評估續用或降階。</p></div></div>
+ ${L.length?`<table class="stack"><thead><tr><th>床位</th><th>抗生素</th><th>劑量 / 頻次</th><th>天數</th><th>適應症</th><th>腎功能</th><th>最近培養</th></tr></thead><tbody>${L.map(({m,o})=>{const d=(days(m.start)??0)+1;return `<tr><td data-l="床位"><button class="btn sm" data-act="sel" data-id="${esc(o.p.id)}">${esc(o.p.bed)} ${esc(o.p.name)}</button></td><td data-l="抗生素"><b>${esc(m.name)}</b></td><td data-l="劑量 / 頻次">${esc(m.dose)} ${esc(m.freq)}</td><td data-l="天數"><span class="pill ${d>=7?'m':'t'}">D${d}</span></td><td data-l="適應症">${esc(m.ind||'—')}</td><td data-l="腎功能">${o.c.dial?`<span class="pill h">${o.c.dial}</span>`:'CrCl '+f0(o.c.crcl)}</td><td data-l="最近培養">${esc(cx(o.p))}</td></tr>`}).join('')}</tbody></table>`:'<p class="empty">目前沒有使用中的抗生素</p>'}`}
+function renderTdm(){const X=rowsAct();const L=[];const TD=[['vanco','Vancomycin','trough 10–20'],['vpa','Valproate','trough 50–100'],['dig','Digoxin','trough <1.2']];
+ X.forEach(o=>TD.forEach(([k,lb,rg])=>{const ms=fm(o.p,W[k]).filter(m=>!(k==='vanco'&&(/^125$/.test(String(m.dose).trim())||/po/i.test(m.dose))));if(!ms.length)return;const L0=lvl(o.p,k)[0];const al=o.al.find(a=>a.g==='TDM'&&a.t.startsWith(ms[0].name)||a.g==='TDM'&&a.t.startsWith(lb));L.push({o,m:ms[0],lb,rg,L0,al})}));
+ $('main').innerHTML=`<div class="dh"><div><div class="eyebrow">TDM 追蹤</div><h2>${L.length} 位需追蹤濃度</h2><p>Vancomycin（IV）、Valproate、Digoxin。濃度請在病人的「抗生素 · 培養 · TDM」分頁新增。</p></div></div>
+ ${L.length?`<table class="stack"><thead><tr><th>床位</th><th>藥品</th><th>使用天數</th><th>最近濃度</th><th>目標</th><th>狀態</th></tr></thead><tbody>${L.map(r=>`<tr><td data-l="床位"><button class="btn sm" data-act="sel" data-id="${esc(r.o.p.id)}">${esc(r.o.p.bed)} ${esc(r.o.p.name)}</button></td><td data-l="藥品"><b>${esc(r.m.name)}</b> ${esc(r.m.dose)} ${esc(r.m.freq)}</td><td data-l="使用天數">D${(days(r.m.start)??0)+1}</td><td data-l="最近濃度">${r.L0?esc(r.L0.level)+'（'+esc(md(r.L0.date))+'）':'尚無'}</td><td data-l="目標">${r.rg}</td><td data-l="狀態">${r.al&&!r.o.p.ack[r.al.t]?`<span class="pill m">${esc(r.al.t.split('：').pop())}</span>`:'<span class="pill t">追蹤中</span>'}</td></tr>`).join('')}</tbody></table>`:'<p class="empty">目前沒有需要 TDM 的藥品</p>'}`}
+/* ---- patient ---- */
+const TABS=[['base','基本資料 · 腎功能'],['sbar','交班紀錄'],['notes','藥師紀錄 · 摘要'],['flow','每日紀錄'],['meds','用藥 · HomeMed'],['abx','抗生素 · 培養 · TDM'],['echo','Echo · CAG · 檢查']];
+function renderP(){
+ const p=P();if(!p){ui.page='dash';return renderDash()}
+ const c=calc(p),al=alerts(p,c),x=pend(p,al);
+ $('main').innerHTML=`<div class="phead"><div><div class="eyebrow">${esc(p.bed)} · ${esc(p.chart||'—')}</div><h2>${esc(p.name||'（未命名）')}</h2>${(()=>{const h=x.filter(a=>a.l==='high').length,m=x.length-h;return x.length?`<button class="btn sm" data-act="goAl" style="margin:2px 0 6px">${h?`<span class="pill h">優先 ${h}</span> `:''}${m?`<span class="pill m">注意 ${m}</span> `:''}藥事建議待處理 ›</button>`:'<div style="margin:2px 0 6px"><span class="pill t">✓ 藥事提醒皆已處理</span></div>'})()}</div></div>${pinfo(p,c)}
+ <div class="pact"><button class="btn" data-act="editP">編輯資料</button><button class="btn" data-act="seen" data-id="${esc(p.id)}">${p.seen===TODAY?'✓ 今日已查房':'標記已查房'}</button>${p.status==='active'?'<button class="btn warn" data-act="arch">轉出</button>':'<button class="btn" data-act="unarch">恢復在床</button>'}</div></div>
+ <div class="tabs" role="tablist">${TABS.map(([k,l])=>`<button role="tab" data-act="tab" data-t="${k}" aria-selected="${ui.tab===k}">${l}${k==='base'&&x.some(a=>a.l==='high')?'<span class="dot"></span>':''}</button>`).join('')}</div>
+ <div id="tc">${(V[ui.tab]||V.base)(p,c,al)}</div>`;
+ if(ui.tab==='flow')drawVitals();
+}
+function chipRow(p,key){return `<div class="chips">${p[key].map((ch,i)=>`<span class="chipw${ch.on?' on':''}"><button data-act="chip" data-k="${key}" data-i="${i}" aria-pressed="${ch.on}">${esc(ch.t)}</button>${ch.on?`<input data-cn="${key}" data-i="${i}" value="${esc(ch.note)}" placeholder="備註" aria-label="${esc(ch.t)} 備註">`:''}${!DEV.includes(ch.t)&&!DX.includes(ch.t)?`<button class="x" data-act="chipDel" data-k="${key}" data-i="${i}" aria-label="移除">×</button>`:''}</span>`).join('')}<button class="btn sm" data-act="chipAdd" data-k="${key}">＋ 其他</button></div>`}
+function lgSide(p,sg){const k=LGK[sg][0],L=lgOf(p,k),td=L.find(x=>x.date===TODAY);
+ if(sg==='ns'||sg==='nr'){const lines=td&&sg==='nr'?String(td.text).split(/\r?\n/).filter(l=>/會診|consult|來看|探視|visit|查房|round|醫師|Dr\.?|主治|建議|suggest|plan/i.test(l)):[];
+  return `<div class="ch"><h3>重點標示</h3></div>${lines.length?`<p class="note" style="margin:0 0 4px"><b>查房／會診相關內容</b></p><pre class="ho">${lines.map(hlNs).join('\n')}</pre><p class="note" style="margin:10px 0 4px"><b>全文</b></p>`:''}${td?`<pre class="ho">${hlNs(td.text)}</pre>`:`<p class="sub">${sg==='nr'?'貼上今日護理紀錄後，會先列出提到查房、會診、醫師建議的段落；':'貼上今日護理交班後，'}發燒、低血壓、低血糖、出血、黑便等字會自動標色。</p>`}`}
+ const st=abxStops(p);return `<div class="ch"><h3>抗生素相關醫囑</h3><span class="pill ${st.some(x=>x.k==='stop')?'m':'t'}">${st.length} 項</span></div>${st.length?st.map(o=>`<div class="note" style="border:1px solid var(--line);border-radius:12px;padding:10px;margin:0 0 8px"><b>${esc(o.m.name)}</b> ${o.k==='stop'?'<span class="pill m">醫囑提到停用</span>':'<span class="pill">預計停藥日</span>'}${o.named?'':' <span class="sub">（醫囑只寫「抗生素」，請確認是哪一個）</span>'}<div class="sub" style="margin:4px 0">${esc(md(o.d))}：${esc(o.l.trim())}</div>${o.k==='stop'?`<button class="btn sm pri" data-act="stop" data-k="abx" data-i="${o.i}">抗生素清單設為今日停</button>`:''}</div>`).join(''):'<p class="sub">昨今兩天的醫囑沒有看到抗生素跳停、不續或使用天數的說明。</p>'}<p class="note">會比對使用中抗生素的藥名與「跳停、不續、停用、D/C、stop、until、用到」等字。</p>`}
+function lgView(p,sg){const [k,nm]=LGK[sg],L=lgOf(p,k),td=L.find(x=>x.date===TODAY),prev=L.filter(x=>x.date!==TODAY).reverse();
+ return `<div class="grid"><div class="card"><div class="ch"><h3>今日${nm} · ${md(TODAY)}</h3><span id="lgSt" class="pill ${td?'t':'m'}">${td?'今日已更新':'今日尚未更新'}</span></div><textarea class="big" id="lgToday" data-lg="${k}" aria-label="今日${nm}" style="min-height:320px" placeholder="${sg==='ns'?'貼上今天的護理交班紀錄':sg==='nr'?'貼上今天的護理紀錄，例如查房內容、會診醫師來看病人時的說明':'貼上今天的非藥囑醫囑或說明，例如：NPO、activity、抗生素跳停不續、預計檢查'}">${esc(td?td.text:'')}</textarea><p class="note">自動儲存，每天一筆。貼上前請刪除病人與醫護人員全名。</p></div><div class="card" id="lgSide">${lgSide(p,sg)}</div></div>
+ <div class="card"><div class="ch"><h3>歷史${nm}</h3><span class="pill">${prev.length} 筆</span></div>${prev.length?prev.map(x=>`<details class="hist"><summary><b>${x.date?esc(md(x.date)):'—'}</b> <span class="sub">${esc(String(x.text).slice(0,40))}</span></summary><pre class="ho">${sg==='od'?esc(x.text):hlNs(x.text)}</pre><div class="fbar"><button class="btn sm" data-act="lgCopy" data-lg="${k}" data-d="${esc(x.date)}">複製到今日再修改</button><button class="btn sm warn" data-act="lgDel" data-lg="${k}" data-d="${esc(x.date)}">刪除這筆</button></div></details>`).join(''):'<p class="sub">尚無歷史紀錄。</p>'}</div>`}
+function pinfo(p,c){const T=(cls,l,v,sub,wide)=>`<div class="pt ${cls}${wide?' w2':''}"><div class="ptl">${l}</div><div class="ptv">${v}</div>${sub?`<div class="pts">${sub}</div>`:''}</div>`;
+ const lbw=last(p,'bw'),bwd=lbw&&lbw.d?days(lbw.d):null,di=dialInfo(p);
+ const alg=String(p.allergy||'').trim(),algC=!alg?'pt-n':/^(無|none|nkda|nka|no\b|無已知|否)/i.test(alg)||/無已知/.test(alg)?'pt-ok':'pt-hi';
+ const dev=p.dev.filter(x=>x.on);const labs=Object.keys(SLK).map(k=>{const L=last(p,k);return L?`${SLK[k]} <b>${esc(L.v)}</b>`:''}).filter(Boolean);
+ return `<div class="pinfo">
+ ${T('pt-n','病人',`${esc(p.sex||'—')} · ${c.y!=null?c.y+' 歲':'—'}`,`${p.birth?'生日 '+esc(p.birth)+' · ':''}${c.ht?'Ht '+esc(c.ht)+' cm':'身高未填'}${c.bmi?' · BMI '+c.bmi.toFixed(1):''}`)}
+ ${T('pt-t','住院天數',`Day ${days(p.doa)??'—'}${p.ccuIn?` · CCU Day ${days(p.ccuIn)??'—'}`:''}`,`DOA ${esc(md(p.doa)||'—')}${p.ccuIn?' · 入 CCU '+esc(md(p.ccuIn)):''}${p.discharge?' · 轉出 '+esc(md(p.discharge)):''}`)}
+ ${T(bwd!=null&&bwd>7?'pt-m':'pt-i','最新體重',c.bw?`${+c.bw.toFixed(1)} kg`:'未填',lbw&&lbw.d?`${esc(md(lbw.d))} 量測${bwd>7?`，已 ${bwd} 天未更新`:''}${c.ibw?' · IBW '+c.ibw.toFixed(0):''}`:(c.bw?'基本資料'+(c.ibw?' · IBW '+c.ibw.toFixed(0):''):'請在每日紀錄填 BW'))}
+ ${di?T('pt-hi','透析',`${esc(di.mode)}${di.sched?' '+esc(di.sched):''}`,esc(di.src)):T(c.crcl!=null&&c.crcl<30?'pt-hi':c.crcl!=null&&c.crcl<60?'pt-m':'pt-ok','腎功能',c.crcl!=null?`CrCl ${f0(c.crcl)}`:'—',c.scr?`SCR ${esc(c.scr)}（${esc(md(c.crDate))}）`:'尚無 SCR')}
+ ${T(algC,'過敏',alg?esc(alg):'未填','')}
+ ${labs.length?T('pt-n','不定期檢驗',labs.join(' · '),''):''}
+ ${T('pt-p','管路',dev.length?dev.map(x=>`<span class="dv">${esc(x.t)}${x.note?` <small>${esc(x.note)}</small>`:''}</span>`).join(''):'<span class="sub">無</span>','',true)}
+ ${p.dr||p.resident?T('pt-n','醫師',`${p.dr?'主治 '+esc(p.dr):''}${p.dr&&p.resident?' · ':''}${p.resident?esc(p.resident):''}`,''):''}
+ </div>`}
+const V={
+ base:(p,c,al)=>{const cs=chads(p,c);return `<div class="card" id="rxAl" style="border:2px solid var(--teal)"><div class="ch"><h3>藥事提醒</h3><span class="pill ${al.some(a=>a.l==='high'&&!p.ack[a.t])?'h':'t'}">${pend(p,al).length} 則待處理</span></div>${alertList(p,al)}<p class="note">依常見仿單／指引產生，僅供參考。</p></div>
+ <div class="grid">
+ <div class="card"><div class="ch"><h3>腎功能</h3></div>${dialBox(p,c)}
+  <div class="big"><b class="${c.crcl!=null&&c.crcl<30?'r':''}">${f0(c.crcl)}</b><span>mL/min · CrCl（Cockcroft-Gault，取 IBW／BW 較低者）</span></div>
+  <dl class="calc"><div><dt>SCR ${c.crDate?'('+md(c.crDate)+')':''}</dt><dd>${c.scr??'—'}</dd></div><div><dt>CrCl（IBW）</dt><dd>${f0(c.crI)}</dd></div><div><dt>CrCl（BW）</dt><dd>${f0(c.crT)}</dd></div><div><dt>IBW</dt><dd>${f0(c.ibw,1)} kg</dd></div><div><dt>BW／IBW</dt><dd>${c.ratio?f0(c.ratio*100)+'%':'—'}</dd></div><div><dt>eGFR（CKD-EPI）</dt><dd>${f0(c.egfr)}</dd></div><div><dt>BMI</dt><dd>${f0(c.bmi,1)}</dd></div></dl>
+  <form class="qscr" data-bw><label for="qbw" class="sub">本週體重</label><input id="qbw" name="v" inputmode="decimal" placeholder="kg" value="${esc((p.flow.v.bw||{})[TODAY]||'')}"><button class="btn pri sm">更新</button><span class="sub">${(()=>{const L=last(p,'bw');return L?'上次 '+md(L.d)+'（'+days(L.d)+' 天前）':'尚無體重紀錄'})()}</span></form><form class="qscr" data-scr><label for="qs" class="sub">今日 SCR</label><input id="qs" name="v" inputmode="decimal" placeholder="mg/dL" value="${esc((p.flow.v.cr||{})[TODAY]||'')}"><button class="btn pri sm">更新</button></form>
+  <p class="note">IBW：男 (Ht−80)×0.7、女 (Ht−70)×0.6；女性 CrCl ×0.85。${c.dial?'洗腎中 CrCl 僅供參考，劑量依透析模式。':''}</p></div>
+ <div class="card"><div class="ch"><h3>CHA₂DS₂-VASc</h3>${cs.af?'<span class="pill h">A-Fib</span>':'<span class="pill">未勾 A-Fib</span>'}</div>
+  <div class="big"><b>${cs.s}</b><span>分 · 年中風率約 ${RATE[Math.min(cs.s,9)]}%（未校正）</span></div>
+  <div class="sc" style="margin-top:12px">${cs.it.map(([l,pt,y])=>`<div><span class="${y?'y':'n'}">${y?'✓':'—'}</span><span>${esc(l)}</span><span>${y?'+'+pt:'0'}</span></div>`).join('')}</div>
+  <p class="note">依勾選的診斷、年齡、性別與 LVEF ≤40% 自動判斷；中風／TIA 請勾「Stroke/TIA」。CHA₂DS₂-VA（ESC 2024，不計性別）：${cs.va} 分。</p></div>
+ </div>
+ <div class="card">${(()=>{const t=Object.keys(SLK).map(k=>{const L=last(p,k);return `<div><dt>${SLK[k]}</dt><dd><b style="font-size:1.25em">${L?esc(L.v):'—'}</b>${L&&L.d?` <span class="sub">${esc(md(L.d))}</span>`:''}</dd></div>`}).join('');return table('slab',p).replace('</div>',`</div><dl class="info" style="margin-bottom:10px">${t}</dl>`)})()}<p class="note">LDL、HbA1c、Uric acid 住院期間通常只測幾次，記在這裡即可；最新 LDL 會用於 statin 目標比對（ACS &lt;55、CAD &lt;70、DM &lt;100）。</p></div>
+ ${prevCard(p)}
+ ${dxCard(p)}
+ ${(()=>{const g=gdmt(p);return g?`<div class="card"><div class="ch"><h3>HFrEF 四本柱</h3><span class="pill ${g.miss.length?'m':'t'}">${4-g.miss.length}/4</span></div><div class="sc">${g.it.map(([l,m])=>`<div><span class="${m.length?'y':'n'}">${m.length?'✓':'✕'}</span><span>${esc(l)}${m.length?' · '+esc(m.map(x=>x.name+' '+x.dose+' '+x.freq).join('、')):''}</span><span></span></div>`).join('')}</div><p class="note">勾 HFrEF 或 LVEF ≤40% 時顯示，依使用中藥名比對。</p></div>`:''})()}
+ <div class="grid"><div class="card"><div class="ch"><h3>管路 · 支持治療</h3></div>${chipRow(p,'dev')}</div><div class="card"><div class="ch"><h3>診斷 · 共病</h3></div>${chipRow(p,'dx')}<p class="note">點一下切換（黃色＝有）；右側小格可填備註，例如 CKD 分期、HD 135（LDL、HbA1c、UA 請記在「不定期檢驗」）。</p></div></div>
+`},
+ flow:p=>{const ds=p.flow.dates.slice().sort();return `<div class="card"><div class="ch"><h3>每日紀錄</h3><div class="pact"><input type="text" id="nd" value="${md(TODAY)}" placeholder="12/22" size="7" aria-label="日期" style="min-height:36px;border:1.5px solid var(--line);border-radius:8px;padding:0 8px;background:var(--bg)"><button class="btn sm pri" data-act="addDate">＋ 新增日期</button><button class="btn sm" data-act="flowAdd">＋ 新增欄位</button></div></div>
+  ${ds.length?`<div class="scroll"><table class="flow"><thead><tr><th>項目</th>${ds.map(d=>`<th>${md(d)} <button data-act="delDate" data-d="${d}" aria-label="刪除 ${d}">×</button></th>`).join('')}</tr></thead><tbody>${flowRows().map(([k,l,,,cu])=>`<tr><td>${esc(l)}${cu?` <button class="xb" style="min-width:28px;min-height:28px;font-size:14px" data-act="flowDel" data-k="${esc(k)}" aria-label="刪除欄位 ${esc(l)}">×</button>`:''}</td>${ds.map(d=>{const v=(p.flow.v[k]||{})[d]??'';return `<td><input data-fk="${k}" data-d="${d}" value="${esc(v)}" class="${({hi:'ab',lo:'ab lo'})[abn(k,v)]||''}" aria-label="${l} ${d}"></td>`}).join('')}</tr>`).join('')}</tbody></table></div>`:'<p class="sub">尚無每日紀錄，先新增日期。</p>'}<p class="note"><span style="color:var(--hi);font-weight:700">紅色＝偏高</span>、<span style="color:var(--inf);font-weight:700">藍色＝偏低</span>（正常範圍依原 Excel；CRP &gt;1 mg/dL 視為偏高）。</p>
+  <p class="note">直接在格子裡輸入，自動儲存。紅字為超出常見參考範圍。SCR 最新值會用來計算 CrCl；BW 每週更新一次即可，CrCl 會用最新體重。</p></div><div class="card"><div class="ch"><h3>HR／BP 趨勢</h3><span class="sub">依每日紀錄自動繪製</span></div><div id="vchart"></div></div>`},
+ meds:p=>`${clsBoard(p)||'<div class="card"><div class="ch"><h3>用藥</h3><button class="btn pri" data-act="rx">從截圖匯入用藥</button></div><p class="sub">貼上醫令系統截圖，自動讀出藥品並依藥理分類。</p></div>'}<div class="card">${table('meds',p)}</div><div class="card"><div class="ch" style="margin:0 0 6px"><span class="sub">HomeMed 可貼門診處方、藥袋或雲端藥歷截圖自動讀取</span><button class="btn sm pri" data-act="rxHome">從截圖匯入 HomeMed</button></div>${table('home',p)}</div>`,
+ abx:p=>`<div class="card"><div class="ch" style="margin:0"><span class="sub">抗生素可從截圖自動匯入（依「抗」標記與藥名判斷）</span><button class="btn sm pri" data-act="rx">從截圖匯入</button></div></div><div class="card">${table('abx',p)}</div><div class="grid"><div class="card">${table('cx',p)}</div><div class="card">${table('tdm',p)}</div></div>`,
+ echo:p=>`<div class="card">${table('echo',p)}</div><div class="card">${table('cag',p)}</div><div class="card">${table('exam',p)}</div>`,
+ sbar:p=>{const sg=ui.sbSeg||'dr';const cnt=k=>lgOf(p,k).some(x=>x.date===TODAY)?' ✓':'';
+  const bar=`<div class="seg2" role="tablist" style="margin-bottom:12px;flex-wrap:wrap">${[['dr','醫師交班（SBAR）'+(logOf(p).some(x=>x.date===TODAY)?' ✓':'')],['ns','護理交班'+cnt('nurseLog')],['nr','護理紀錄'+cnt('nrecLog')],['od','醫囑說明'+cnt('orderLog')]].map(([k,l])=>`<button data-act="sbSeg" data-s="${k}" aria-pressed="${sg===k}">${l}</button>`).join('')}</div>`;
+  return bar+(sg==='dr'?V.sbarDr(p):lgView(p,sg))},
+ sbarDr:p=>{const L=logOf(p),td=L.find(x=>x.date===TODAY);const prev=L.filter(x=>x.date!==TODAY).reverse();return `<div class="grid"><div class="card"><div class="ch"><h3>今日交班 · ${md(TODAY)}</h3><span id="sbSt" class="pill ${td?'t':'m'}">${td?'今日已更新':'今日尚未更新'}</span></div><textarea class="big" id="sbarToday" aria-label="今日交班紀錄" style="min-height:380px" placeholder="貼上今天的醫師交班紀錄（S／B／A／R）。&#10;沒有 B 段時，會沿用之前的過去病史。">${esc(td?td.text:'')}</textarea><p class="note">自動儲存。每天一筆，舊的會保留在下方「歷史交班」。</p></div><div class="card" id="sbarPrev">${sbarPrev(p)}</div></div>
+ <div class="card"><div class="ch"><h3>歷史交班</h3><span class="pill">${prev.length} 筆</span></div>${prev.length?prev.map(x=>{const r=parseSbar(x.text);return `<details class="hist"><summary><b>${x.date?esc(md(x.date)):'先前匯入'}</b> <span class="sub">${esc(r.adx[0]?shortDx(r.adx[0].text):x.text.slice(0,40))}</span></summary><pre class="ho">${esc(x.text)}</pre><div class="fbar"><button class="btn sm" data-act="sbarCopy" data-d="${esc(x.date)}">複製到今日再修改</button><button class="btn sm warn" data-act="sbarDel" data-d="${esc(x.date)}">刪除這筆</button></div></details>`}).join(''):'<p class="sub">尚無歷史交班。</p>'}</div>`},
+ notes:p=>`<div class="card"><div class="ch"><h3>查房摘要（自動產生）</h3><button class="btn sm pri" data-act="copyHo">複製</button></div><pre class="ho">${esc(summary(p))}</pre></div><div class="card">${table('notes',p)}</div>`
+};
+
+function cell(f,r,k){const v=r[f.k];if(f.k==='cls'&&k==='meds')return `<span class="pill">${esc(clsOf(r))}</span>`;if(f.k==='end'&&(k==='meds'||k==='abx')){if(!v)return `<span class="pill t">使用中 · 第 ${(days(r.start)??0)+1} 天</span>`;return v<TODAY?`<span class="pill">${esc(md(v))} 停</span>`:`<span class="pill m">至 ${esc(md(v))}</span>`}
+ if(f.t==='date')return esc(md(v));if(f.k==='plan')return `<span class="pill ${{續用:'t',暫停:'m',停用:'h',調整:'m'}[v]||''}">${esc(v)}</span>`;if(f.t==='area')return esc(v).replace(/\n/g,'<br>');return esc(v)}
+function table(k,p){
+ const s=S[k],arr=p[k]||(p[k]=[]);const rows=arr.map((r,i)=>[r,i]);
+ const sk=s.fields[0].t==='date'?s.fields[0].k:null;
+ if(sk)rows.sort((a,b)=>String(b[0][sk]||'').localeCompare(String(a[0][sk]||'')));
+ if(k==='meds'||k==='abx')rows.sort((a,b)=>(!isAct(a[0]))-(!isAct(b[0])));
+ const body=rows.map(([r,i])=>`<tr class="${(k==='meds'||k==='abx')&&!isAct(r)?'off':''}">${s.fields.map(f=>`<td data-l="${esc(f.l)}">${cell(f,r,k)}</td>`).join('')}${k==='home'?`<td data-l="住院醫囑">${cmpCell(p,r)}</td>`:''}<td class="act">${(k==='meds'||k==='abx')&&isAct(r)?`<button data-act="stop" data-k="${k}" data-i="${i}">今日停</button>`:''}<button data-act="edit" data-k="${k}" data-i="${i}">編輯</button><button data-act="del" data-k="${k}" data-i="${i}">刪除</button></td></tr>`).join('');
+ const def=k==='notes'||k==='cx'||k==='tdm'||k==='echo'||k==='cag'||k==='exam'||k==='slab'?{date:TODAY}:k==='meds'||k==='abx'?{start:TODAY}:{};
+ return `<div class="ch"><h3>${s.title}</h3><span class="pill">${arr.length} 筆</span></div>${arr.length?`<table class="stack"><thead><tr>${s.fields.map(f=>`<th>${esc(f.l)}</th>`).join('')}${k==='home'?'<th>住院醫囑</th>':''}<th></th></tr></thead><tbody>${body}</tbody></table>`:'<p class="sub">尚無紀錄。</p>'}
+ <details class="add"${arr.length?'':' open'}><summary>＋ 新增${s.title}</summary><form data-add="${k}"><div class="fg">${fields(s.fields,def)}<div class="fbar"><button class="btn pri">儲存</button></div></div></form></details>`;
+}
+function fields(fs,v={}){return fs.map(f=>{const val=v[f.k]??'';
+ if(f.t==='sel'){const os=f.o.map(o=>Array.isArray(o)?o:[o,o]);if(val&&!os.some(o=>o[0]===val))os.unshift([val,val]);return `<label>${esc(f.l)}<select name="${f.k}">${os.map(([ov,ol])=>`<option value="${esc(ov)}" ${ov===val?'selected':''}>${esc(ol)}</option>`).join('')}</select></label>`}
+ if(f.t==='area')return `<label class="w">${esc(f.l)}<textarea name="${f.k}">${esc(val)}</textarea></label>`;
+ if(f.t==='list'){const id='dl_'+f.k+'_'+Math.random().toString(36).slice(2,7);return `<label>${esc(f.l)}<input name="${f.k}" list="${id}" value="${esc(val)}" placeholder="點選或直接輸入"><datalist id="${id}">${f.o.map(o=>`<option value="${esc(o)}">`).join('')}</datalist></label>`}
+ return `<label>${esc(f.l)}<input name="${f.k}" type="text"${f.t==='date'&&!f.ph?' placeholder="例：12/22、1222 或 2026-12-22"':''} ${f.t==='num'?'inputmode="decimal"':''}${f.ph?` placeholder="${esc(f.ph)}"`:''} value="${esc(val)}"></label>`}).join('')}
+function collect(fs,form){const o={};let bad='';fs.forEach(f=>{const e=form.elements[f.k];if(!e)return;let v=e.value.trim();if(f.t==='date'&&f.k!=='birth'){const d=normDate(v);if(d===null){bad=f.l;return}v=d}if(f.t==='area')v=maskNames(v);o[f.k]=v});if(bad){toast(`「${bad}」的日期看不懂，可輸入 12/22、1222 或 2026-12-22`,false);return null}return o}
+const OTHER='其他（自行輸入）';
+function pf(self){const occ=b=>db.patients.find(p=>p.status==='active'&&p.bed===b&&p!==self);const O=db.opts||{};
+ return PF.flatMap(f=>f.k==='bed'?[{...f,t:'sel',o:BEDS.map(b=>[b,occ(b)?`${b}（${occ(b).name||'已有病人'}）`:b])}]
+  :f.k==='dr'?[{...f,t:'sel',o:[['','（未選）'],...(O.dr||[]),...DEPTS,[OTHER,OTHER]]},{k:'drx',l:'其他主治（選「其他」時填寫，只會留姓氏）'}]
+  :f.k==='resident'?[{...f,t:'sel',o:[['','（未選）'],...(O.res||[]),[OTHER,OTHER]]},{k:'resx',l:'其他住院醫師／NP（例：R2王小明，只會留姓氏）'}]:[f])}
+function pfCollect(self,form){const v=collect(pf(self),form);if(!v)return null;if('birth' in v){const b=normBirth(v.birth);if(b===null){toast('生日格式看不懂，請輸入例如 1956-03-02、19560302 或民國 45/3/2',false);return null}v.birth=b}
+ if(v.dr===OTHER){v.dr=maskStaff(v.drx);if(v.dr)addOpts('dr',[v.dr])}if(v.resident===OTHER){v.resident=maskStaff(v.resx);if(v.resident)addOpts('res',[v.resident])}delete v.drx;delete v.resx;
+ const o=db.patients.find(p=>p.status==='active'&&p.bed===v.bed&&p!==self);if(o&&!confirmBed(o,v.bed))return null;return v}
+const confirmBed=(o,b)=>{toast(`${b} 已有 ${o.name||'病人'}，請先把該床轉出或換床`,false);return false};
+const PF=[{k:'bed',l:'床位'},{k:'chart',l:'Chart No.（只保留末 4 碼）'},{k:'name',l:'姓氏（儲存時自動遮蔽為 林○○）'},{k:'sex',l:'性別',t:'sel',o:['男','女']},{k:'birth',l:'生日（可打 1956-03-02、19560302 或民國 45/3/2）',ph:'例：1956-03-02'},{k:'doa',l:'DOA（入院日）',t:'date'},{k:'ccuIn',l:'入住 CCU 日',t:'date'},{k:'discharge',l:'轉出日',t:'date'},{k:'ht',l:'身高 Ht (cm)',t:'num'},{k:'bw',l:'體重 BW (kg)',t:'num'},{k:'allergy',l:'過敏'},{k:'resident',l:'住院醫師／NP'},{k:'dr',l:'主治'}];
+
+function summary(p){const c=calc(p),al=alerts(p,c),cs=chads(p,c);const L=[];
+ L.push(`【${p.bed}】${p.name}（${p.sex} ${c.y??'—'}y）Day ${days(p.doa)??'—'}｜過敏：${p.allergy||'未填'}`);
+ const dx=p.dx.filter(x=>x.on).map(x=>x.t+(x.note?' '+x.note:''));if(dx.length)L.push('Dx：'+dx.join('、'));
+ const dv=p.dev.filter(x=>x.on).map(x=>x.t+(x.note?' '+x.note:''));if(dv.length)L.push('管路／支持：'+dv.join('、'));
+ L.push(`腎功能：SCR ${c.scr??'—'}${c.crDate?'（'+md(c.crDate)+'）':''}，CrCl ${f0(c.crcl)}（IBW ${f0(c.crI)}／BW ${f0(c.crT)}）${c.dial?'，透析：'+dialLabel(p)+(((p.dialysis||{}).eff)?' Effluent '+p.dialysis.eff+' mL/h':''):''}`);
+ if(cs.af)L.push(`CHA₂DS₂-VASc ${cs.s} 分`);
+ const lab=['k','na','mg','hb','plt','inr'].map(k=>{const x=last(p,k);return x?`${FL[k][1]} ${x.v}`:''}).filter(Boolean);if(lab.length)L.push('檢驗：'+lab.join('、'));
+ const m=p.meds.filter(isAct);if(m.length)L.push('用藥：'+m.map(x=>`${x.name} ${x.dose} ${x.freq}`).join('、'));
+ const ab=p.abx.filter(isAct);if(ab.length)L.push('抗生素：'+ab.map(x=>`${x.name} ${x.dose} ${x.freq}（D${(days(x.start)??0)+1}）`).join('、'));
+ const x=pend(p,al);if(x.length)L.push('待處理建議：\n'+x.map(a=>'・'+a.t).join('\n'));
+ const nt=p.notes.slice().sort((a,b)=>String(b.date).localeCompare(String(a.date)))[0];if(nt)L.push(`最近紀錄（${md(nt.date)}）：${nt.text}`);
+ return L.join('\n')}
+
+/* ---- modal, copy ---- */
+let onSave=null;
+function modal(title,html,fn,ok='儲存'){$('mf').innerHTML=`<h3>${title}</h3><div class="fg">${html}<div class="fbar"><button type="button" class="btn" data-act="close">取消</button>${fn?`<button class="btn pri">${ok}</button>`:''}</div></div>`;onSave=fn;$('ov').hidden=false;const f=$('mf').querySelector('input,textarea,select');f&&f.focus()}
+const close=()=>{$('ov').hidden=true;onSave=null};
+$('mf').addEventListener('submit',e=>{e.preventDefault();if(!onSave)return;const r=onSave($('mf'));if(r&&typeof r.then==='function')r.then(v=>{if(v!==false&&!$('ov').hidden&&onSave)close()});else if(r!==false)close()});
+$('ov').addEventListener('click',e=>{if(e.target===$('ov'))close()});
+addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('ov').hidden)close()});
+async function copy(t){try{await navigator.clipboard.writeText(t);toast('已複製到剪貼簿',false)}catch(e){modal('請手動複製',`<label class="w">內容<textarea readonly style="min-height:280px">${esc(t)}</textarea></label>`,null)}}
+
+/* ---- Excel import ---- */
+function addS(src){return new Promise((ok,no)=>{const s=document.createElement('script');s.src=src;s.onload=ok;s.onerror=no;document.head.appendChild(s)})}
+function loadX(){return window.XLSX?Promise.resolve():addS('../xlsx.full.min.js').catch(()=>addS('https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js'))}
+function parseSheet(ws){
+ const C=a=>ws[a],V=a=>{const c=C(a);return c&&c.v!=null?c.v:''},T=a=>String(V(a)).trim();
+ const D=a=>{const c=C(a);if(!c)return '';if(c.t==='n'){const o=XLSX.SSF.parse_date_code(c.v);return o?`${o.y}-${pad(o.m)}-${pad(o.d)}`:''}if(c.t==='d')return ymd(c.v);const s=String(c.v);return /^\d{4}-\d\d-\d\d/.test(s)?s.slice(0,10):''};
+ const isOn=a=>{const s=C(a)&&C(a).s;if(!s||!s.patternType||s.patternType==='none')return false;const rgb=(s.fgColor&&s.fgColor.rgb)||'';return rgb&&!/^(FF)?FFFFFF$/i.test(rgb)};
+ const name=T('B2'),chart=T('B1');if(!/ccu/i.test(T('D1'))||(!name&&!chart))return null;
+ const p=blank();Object.assign(p,{bed:T('D1'),chart,name,sex:T('D2')||'男',birth:D('F2'),doa:D('F1'),ccuIn:D('C5'),discharge:D('J1'),ht:V('L1'),bw:V('N1'),allergy:T('B3'),resident:T('F3'),dr:T('H3'),sbar:T('B6')});
+ if(p.discharge)p.status='archived';
+ p._rd=p.dr;p._rr=p.resident;maskP(p);
+ p.dev=['I2','J2','K2','L2','M2','N2','I3','J3','K3','L3','M3','N3'].filter(a=>T(a)).map(a=>({t:T(a),on:isOn(a),note:''}));
+ const dxc=['B4','C4','D4','G4','H4','I4','J4','K4','L4','M4','N4','O4','P4','Q4','D5','F5','H5','J5','L5','M5','N5','O5','P5','Q5'];
+ p.dx=dxc.filter(a=>T(a)).map(a=>{const n={D5:'E5',F5:'G5',H5:'I5'}[a];return {t:T(a),on:isOn(a),note:n&&T(n)?T(n):''}});
+ if(!p.dx.some(c=>/stroke|tia/i.test(c.t)))p.dx.push({t:'Stroke/TIA',on:false,note:''});
+ p.echo={date:D('C7'),ef:V('E7')===''?'':String(V('E7')),text:T('F7')};
+ p.cag={date:D('C8'),text:T('E8'),lm:T('K8'),lad:T('M8'),lcx:T('O8'),rca:T('Q8')};
+ const cols='BCDEFGHIJKLMNOPQRSTUVWXYZ'.split('');const dates=[];const map={};
+ const LBL={'u/o':'uo','i/o':'io','stool':'stool','hb':'hb','plt':'plt','crp':'crp','inr':'inr','ca':'ca','p':'p','na':'na','k':'k','mg':'mg','t':'t','hr':'hr','bp':'bp','scr':'cr','cr':'cr','bs':'bs','glucose':'bs','血糖':'bs','bw':'bw','ldl':'ldl','alt':'alt','gpt':'alt','ast':'ast','got':'ast'};
+ cols.forEach(col=>{const d=D(col+'9');if(d){dates.push(d);map[col]=d}});
+ for(let r=10;r<=30;r++){const k=LBL[T('A'+r).toLowerCase()];if(!k)continue;p.flow.v[k]=p.flow.v[k]||{};for(const col in map){const v=T(col+r);if(v)p.flow.v[k][map[col]]=v}}
+ p.flow.dates=[...new Set(dates)];
+ const scr=V('O3');if(scr!==''){p.flow.v.cr=p.flow.v.cr||{};if(!p.flow.dates.includes(TODAY))p.flow.dates.push(TODAY);if(!p.flow.v.cr[TODAY])p.flow.v.cr[TODAY]=String(scr)}
+ for(let r=25;r<=48;r++){
+  if(T('C'+r))p.meds.push({start:D('A'+r),end:D('B'+r),name:T('C'+r),dose:T('D'+r),freq:T('E'+r)});
+  if(T('H'+r)&&T('H'+r)!=='Abx')p.abx.push({start:D('F'+r),end:D('G'+r),name:T('H'+r),dose:T('I'+r),freq:T('J'+r),ind:T('K'+r)});
+  if(r>25&&(T('M'+r)||T('N'+r)))p.cx.push({date:D('L'+r),src:T('M'+r),org:T('N'+r),sens:''});
+  if(r>25&&(T('P'+r)||T('Q'+r)))p.tdm.push({date:D('O'+r),med:T('P'+r),level:T('Q'+r)});
+ }
+ for(let r=2;r<=40;r++){const h=T('R'+r);if(h)p.home.push({name:h,dose:'',route:'',freq:'',plan:'待評估',note:''})}
+ migSlab(p);{const l=V('E5'),a=V('G5'),u=V('I5');if(l!==''||a!==''||u!=='')p.slab.push({date:'',ldl:String(l),a1c:String(a),ua:String(u),note:'由 Excel 匯入'})}
+ for(let r=49;r<=120;r++){const t=T('B'+r),j=T('J'+r);if(t||j)p.notes.push({date:D('A'+r),text:[t,j].filter(Boolean).join('\n')})}
+ p.echo=arrify(p.echo);p.cag=arrify(p.cag);if(!Array.isArray(p.sbarLog))p.sbarLog=p.sbar?[{date:'',text:p.sbar}]:[];if(Array.isArray(p.dev)&&!p.dev.some(x=>/^pd\b/i.test(x.t))){const i=p.dev.findIndex(x=>/cvvh/i.test(x.t));p.dev.splice(i>=0?i+1:p.dev.length,0,{t:'PD',on:false,note:''})};
+ return p;
+}
+function xlValid(wb){const out={dr:[],res:[]};try{for(const [n,f] of Object.entries(wb.files||{})){if(!/worksheets\/sheet\d+\.xml$/.test(n))continue;const c=f.content;const xml=typeof c==='string'?new TextDecoder().decode(Uint8Array.from(c,ch=>ch.charCodeAt(0))):new TextDecoder().decode(c);
+ for(const m of xml.matchAll(/<dataValidation\b([^>]*)>([\s\S]*?)<\/dataValidation>/g)){const sq=(m[1].match(/sqref="([^"]+)"/)||[])[1]||'';const f1=(m[2].match(/<formula1>"?([^<"]*)"?<\/formula1>/)||[])[1];if(!f1)continue;const items=f1.split(',').map(x=>x.trim()).filter(Boolean);
+  if(/\bH3\b/.test(sq))out.dr.push(...items);if(/\bF3\b/.test(sq))out.res.push(...items)}}}catch(e){}out.dr=[...new Set(out.dr)];out.res=[...new Set(out.res)];return out}
+async function importX(file){
+ try{await loadX()}catch(e){toast('無法載入 Excel 讀取元件，請稍後再試',false);return}
+ try{const wb=XLSX.read(await file.arrayBuffer(),{cellStyles:true,bookFiles:true});const VL=xlValid(wb);
+  const ps=wb.SheetNames.map(n=>parseSheet(wb.Sheets[n])).filter(Boolean);
+  if(!ps.length){toast('找不到符合查房表格式的分頁',false);return}
+  modal('匯入 Excel',`<p class="w">找到 ${ps.length} 位病人：${ps.map(p=>esc(p.bed)).join('、')}。${VL.dr.length||VL.res.length?`<br>也會把 Excel 裡的醫師選單（主治 ${VL.dr.filter(x=>!DEPTS.includes(x.trim())).length} 位、住院醫師／NP ${VL.res.length} 位）加入下拉選單，只留姓氏。`:''}</p><label class="w">匯入方式<select name="mode"><option value="merge">同床位同病歷號的覆蓋，其餘新增</option><option value="replace">清空目前全部資料後匯入</option><option value="opts">只更新醫師選單（不動病人資料）</option></select></label><p class="w note">檔案只在你的瀏覽器裡讀取，不會上傳。姓名會自動只留姓氏（林○○）、病歷號只留末 4 碼。匯入後可按「復原」。</p>`,f=>{
+   const mode=f.elements.mode.value;mut(mode==='opts'?'已更新醫師選單':`已匯入 ${ps.length} 位病人`,()=>{if(mode==='opts'){addOpts('dr',[...VL.dr,...ps.map(p=>p._rd)]);addOpts('res',[...VL.res,...ps.map(p=>p._rr)]);ui.page='dash';return}if(mode==='replace')db.patients=[];const Md=addOpts('dr',[...VL.dr,...ps.map(p=>p._rd)]),Mr=addOpts('res',[...VL.res,...ps.map(p=>p._rr)]);for(const p of ps){if(p._rd)p.dr=Md[String(p._rd).trim()]||p.dr;if(p._rr)p.resident=Mr[String(p._rr).trim()]||p.resident;delete p._rd;delete p._rr;const i=db.patients.findIndex(x=>x.bed===p.bed&&x.chart===p.chart);if(i>=0){p.id=db.patients[i].id;p.ack=db.patients[i].ack||{};db.patients[i]=p}else db.patients.push(p)}ui.page='dash'})},'匯入')}
+ catch(e){toast('讀取失敗：檔案格式不符',false)}
+}
+$('xf').addEventListener('change',e=>{const f=e.target.files[0];if(f)importX(f);e.target.value=''});
+
+/* ---- 藥理分類 ---- */
+const CLS=['抗感染','抗凝／抗血小板','心衰竭／降壓','抗心律不整','升壓／強心','降血脂','降血糖（含 SGLT2i）','腸胃','神經／鎮靜止痛','電解質／輸液','呼吸','內分泌／類固醇','其他'];
+const CK=[
+ ['抗感染',['cefazolin','cefa ','cefaz','ceftriaxone','rocephin','cefepime','maxipime','ceftazidime','fortum','tazidime','cefuroxime','cefoxitin','flomoxef','flumarin','cefmetazole','meropenem','mepem','merrem','imipenem','tienam','ertapenem','invanz','doripenem','piperacillin','tazocin','ampicillin','unasyn','amoxicillin','augmentin','curam','oxacillin','penicillin','vancomycin','vanco','teicoplanin','targocid','linezolid','zyvox','daptomycin','cubicin','tigecycline','tygacil','levofloxacin','cravit','moxifloxacin','avelox','ciprofloxacin','ciproxin','azithromycin','zithromax','clarithromycin','klaricid','doxycycline','minocycline','metronidazole','flagyl','sulfamethoxazole','baktar','bactrim','colistin','amikacin','gentamicin','betamycin','fluconazole','diflucan','voriconazole','vfend','micafungin','mycamine','caspofungin','cancidas','anidulafungin','amphotericin','acyclovir','ganciclovir','oseltamivir','tamiflu','rifampin','rifampicin','isoniazid','ceftaroline','cefoperazone','sulbactam']],
+ ['抗凝／抗血小板',['aspirin','bokey','clopidogrel','plavix','ticagrelor','brilinta','prasugrel','efient','warfarin','coumadin','heparin','enoxaparin','clexane','dabigatran','pradaxa','rivaroxaban','xarelto','apixaban','eliquis','edoxaban','lixiana','fondaparinux','arixtra','cilostazol','pletaal','dipyridamole','tirofiban','aggrastat','alteplase','actilyse']],
+ ['抗心律不整',['amiodarone','cordarone','digoxin','lanoxin','dronedarone','multaq','propafenone','rytmonorm','flecainide','sotalol','ivabradine','coralan','mexiletine','lidocaine','adenosine']],
+ ['升壓／強心',['norepinephrine','levophed','epinephrine','bosmin','dopamine','dobutamine','milrinone','levosimendan','simdax','vasopressin','pitressin','phenylephrine']],
+ ['降血脂',['atorvastatin','lipitor','rosuvastatin','crestor','simvastatin','pitavastatin','livalo','pravastatin','fluvastatin','lovastatin','ezetimibe','ezetrol','atozet','vytorin','rosuzet','fenofibrate','gemfibrozil','evolocumab','repatha','alirocumab','praluent','inclisiran']],
+ ['降血糖（含 SGLT2i）',['insulin','ryzodeg','novorapid','novomix','humalog','lantus','toujeo','levemir','tresiba','humulin','actrapid','apidra','metformin','glucophage','sitagliptin','januvia','linagliptin','trajenta','saxagliptin','vildagliptin','glimepiride','amaryl','gliclazide','diamicron','glipizide','pioglitazone','acarbose','dapagliflozin','forxiga','empagliflozin','jardiance','canagliflozin','ertugliflozin','liraglutide','dulaglutide','trulicity','semaglutide','ozempic']],
+ ['心衰竭／降壓',['valsartan','diovan','exforge','losartan','cozaar','sacubitril','entresto','candesartan','blopress','telmisartan','micardis','olmesartan','olmetec','irbesartan','aprovel','enalapril','ramipril','tritace','captopril','lisinopril','perindopril','imidapril','tanatril','bisoprolol','concor','carvedilol','dilatrend','metoprolol','betaloc','nebivolol','propranolol','labetalol','amlodipine','norvasc','nifedipine','adalat','felodipine','lercanidipine','diltiazem','herbesser','verapamil','nicardipine','perdipine','hydralazine','doxazosin','terazosin','clonidine','isosorbide','nitroglycerin','millisrol','furosemide','lasix','bumetanide','torsemide','spironolactone','aldactone','eplerenone','inspra','trichlormethiazide','fluitran','hydrochlorothiazide','indapamide','metolazone','tolvaptan','samsca','finerenone']],
+ ['腸胃',['pantoprazole','pantoloc','esomeprazole','nexium','omeprazole','losec','lansoprazole','takepron','rabeprazole','pariet','dexlansoprazole','famotidine','gaster','mosapride','metoclopramide','primperan','domperidone','motilium','sennoside','sennosides','magnesium oxide','mgo','lactulose','bisacodyl','dulcolax','smecta','diosmectite','loperamide','simethicone','gascon','sucralfate','ondansetron','silymarin','ursodeoxycholic','urso']],
+ ['神經／鎮靜止痛',['levetiracetam','keppra','valpro','depakine','depakin','phenytoin','dilantin','lacosamide','vimpat','carbamazepine','lorazepam','ativan','midazolam','dormicum','diazepam','zolpidem','stilnox','haloperidol','quetiapine','seroquel','trazodone','propofol','dexmedetomidine','precedex','fentanyl','morphine','acetaminophen','paracetamol','panadol','scanol','tramadol','gabapentin','pregabalin','lyrica','sertraline','escitalopram','mirtazapine','donepezil']],
+ ['電解質／輸液',['sodium chloride','normal saline','kcl','potassium','magnesium sulfate','calcium gluconate','calcium chloride','sodium bicarbonate','dextrose','glucose','phosphate','lactated ringer','albumin','taita','sodium polystyrene','kalimate','calcium carbonate','sevelamer','lanthanum']],
+ ['呼吸',['acetylcysteine','fluimucil','acc ','ambroxol','bromhexine','ipratropium','atrovent','salbutamol','ventolin','berodual','budesonide','pulmicort','combivent','montelukast','singulair','theophylline','terbutaline','tiotropium','spiriva']],
+ ['內分泌／類固醇',['dexamethasone','hydrocortisone','solu-cortef','prednisolone','methylprednisolone','solu-medrol','medason','levothyroxine','eltroxin','thyroxine','methimazole','propylthiouracil','fludrocortisone']]
+];
+function clsOf(m){if(m.cls&&CLS.includes(m.cls))return m.cls;const n=' '+low(m.name)+' ';if(/inhl|inh/i.test(m.route||'')&&!/insulin/.test(n))return '呼吸';for(const [c,ws] of CK)if(ws.some(w=>n.includes(w)))return c;return '其他'}
+function clsBoard(p){const all=[...p.abx.filter(isAct).map(m=>({...m,cls:'抗感染'})),...p.meds.filter(isAct)];const g={};all.forEach(m=>{const c=clsOf(m);(g[c]=g[c]||[]).push(m)});
+ const keys=CLS.filter(c=>g[c]);if(!keys.length)return '';
+ return `<div class="card"><div class="ch"><h3>依藥理分類（使用中 ${all.length} 項）</h3><button class="btn pri" data-act="rx">從截圖匯入用藥</button></div><div class="cls">${keys.map(c=>`<div><b>${esc(c)} <span class="pill">${g[c].length}</span></b><ul>${g[c].map(m=>`<li>${esc(m.name)} <span>${esc([m.dose,m.route,m.freq].filter(Boolean).join(' '))}</span></li>`).join('')}</ul></div>`).join('')}</div></div>`}
+
+/* ---- 截圖匯入 ---- */
+const RT=/^(IVD|IVP|IVF|IVA|IV|PO|SC|IM|OU|OD|OS|AU|INHL|INH|NG|TOP|EXT|SL|PR|TD|IT|IA|NEB)$/;
+function nFreq(t){t=String(t||'').toUpperCase().replace(/[^A-Z0-9\-]/g,'');t=t.replace(/(?<=Q|D|\d)O(?=\d)/g,'0').replace(/(?<=\d)O/g,'0');
+ if(/^Q[IL1]{2}D$/.test(t))return 'QID';let m=t.match(/^Q[IL1|]+(\d+H.*)$/);if(m)return 'Q'+(m[1].length<=2?'1'+m[1]:m[1]);return t}
+const isFreq=t=>/^(Q\d+H(-\d+)?|Q[IL1]+\d*H(-\d+)?|QD\w*|QID\w*|Q[IL1]{2}D\w*|BID\w*|TID\w*|HS|QHS|QN|QOD|QW\w*|TIW|BIW|STAT|ST|PRN|ASORDER|Q\d+D|QD0?\d)$/i.test(t.replace(/[^A-Za-z0-9\-]/g,''));
+function ymdOf(mmdd,ref){const m=String(mmdd).match(/(\d{1,2})\D?(\d{2})/);if(!m)return '';const mo=+m[1],d=+m[2];if(mo<1||mo>12||d<1||d>31)return '';const t=pd(TODAY);let y=t.getFullYear();if(mo>t.getMonth()+2)y--;let s=`${y}-${pad(mo)}-${pad(d)}`;if(ref&&s<ref)s=`${y+1}-${pad(mo)}-${pad(d)}`;return s}
+const LABMAP=[['cr',/creatinine|\bcrea\b|\bscr\b/i,[.1,20]],['alt',/sgpt|\balt\b|gpt/i,[1,9999]],['ast',/sgot|\bast\b|got/i,[1,9999]],['na',/sodium\s*\(?na|\bna\b/i,[100,190]],['k',/potassium|\(k\)|\bk\b/i,[1.5,9.5]],['mg',/magnesium|\bmg\b/i,[.5,6]],['ca',/calcium|\bca\b/i,[4,16]],['p',/phosph|\bp\b/i,[.5,15]],['hb',/hemoglobin|\bhgb\b|\bhb\b/i,[3,22]],['plt',/platelet|\bplt\b/i,[1,1500]],['inr',/\binr\b/i,[.5,15]],['ldl',/\bldl/i,[10,400]],['crp',/\bcrp\b/i,[0,60]],['a1c',/hba1c|\ba1c/i,[3,20]],['ua',/uric/i,[.5,20]],['bs',/glucose|血糖|\bbs\b/i,[20,900]]];
+function fixVal(raw,[lo,hi]){let s=String(raw).replace(/[^\d.]/g,'');let v=parseFloat(s);if(!isFinite(v))return null;if((v<lo||v>hi)&&!s.includes('.')&&s.length>1){for(let i=1;i<s.length;i++){const w=parseFloat(s.slice(0,i)+'.'+s.slice(i));if(w>=lo&&w<=hi)return w}}return v>=lo&&v<=hi?v:null}
+const HUNIT=/^(drop|drops|gtt|vial|amp|bot|tab|tabs|cap|caps|puff|puffs|iu|u|unit|units|ml|mg|g|mcg|pack|包|粒|顆|錠|支|瓶|片|#)$/i;
+function parseHome(txt){const meds=[];
+ for(let line of String(txt).split(/\r?\n/)){line=line.replace(/[|｜]/g,' ').trim();
+  const ds=[...line.matchAll(/(20\d\d)\s*[-\/.]\s*(\d{1,2})\s*[-\/.]\s*(\d{1,2})/g)];if(!ds.length)continue;
+  const D=m=>`${m[1]}-${pad(+m[2])}-${pad(+m[3])}`;const start=D(ds.length>=3?ds[1]:ds[0]),end=ds.length>=2?D(ds.length>=3?ds[2]:ds[1]):'';
+  const lm=ds[ds.length-1];let rest=line.slice(lm.index+lm[0].length);
+  let tok=rest.trim().split(/\s+/).filter(Boolean);while(tok.length&&!/[A-Za-z]{2}/.test(tok[0]))tok.shift();if(ds.length>=3&&tok.length>2&&/^[A-Z]{2,5}$/.test(tok[0])&&/[A-Za-z]{3}/.test(tok[1]))tok.shift();
+  const fi=tok.findIndex((t,i)=>i>0&&isFreq(t));if(fi<1)continue;
+  const freq=nFreq(tok[fi]);let j=fi-1,route='',unit='',qty='';
+  if(RT.test(tok[j].toUpperCase())){route=tok[j].toUpperCase();j--}
+  if(j>0&&HUNIT.test(tok[j])&&!/^\d/.test(tok[j])){unit=tok[j];j--}
+  if(j>0&&/^\d[\d.\/]*$/.test(tok[j])){qty=tok[j];j--}
+  let name=tok.slice(0,j+1).join(' ').replace(/[\[{]/g,'(').replace(/[\]}]/g,')').replace(/\bI(?=mg\b)/g,'1').replace(/,\//g,'/').replace(/\s+/g,' ').trim();if(!/[A-Za-z]{3}/.test(name))continue;
+  const days=/^\d{1,3}$/.test(tok[fi+1]||'')?tok[fi+1]:'';
+  meds.push({name,dose:qty?(qty+(unit?' '+unit:'#')):'',route,freq,start,end,days})}
+ return {meds,labs:[]}}
+function homeTidy(r){const ref=(P()&&(P().doa||P().ccuIn))||TODAY;const by=new Map();
+ for(const m of r.meds){m.name=m.name.replace(/\s+/g,' ').trim();const k=low(m.name).replace(/[^a-z0-9]/g,'').slice(0,13);const o=by.get(k);if(!o||String(m.start||'')>String(o.start||''))by.set(k,m)}
+ const meds=[...by.values()];meds.forEach(m=>{m.old=!!((m.end&&m.end<ref)||/^STAT|^ST$/.test(m.freq||''));const t=[m.start&&m.end?`${md(m.start)}–${md(m.end)}`:'',m.days?m.days+' 天':''].filter(Boolean).join('，');m.note=[m.note,t].filter(Boolean).join('；')});
+ meds.sort((a,b)=>a.old-b.old);return {meds,labs:[]}}
+function parseText(txt){const meds=[],labs=[];
+ for(let line of String(txt).split(/\r?\n/)){
+  for(const [k,re,rg] of LABMAP){const m=line.match(new RegExp('('+re.source+')[^0-9]{0,14}(\\d[\\d.]*)\\s*[\\[(（]?\\s*(\\d{1,2})[/.\\s]?(\\d{2})\\s*\\d{1,2}[:.]?\\d{2}','i'));if(m){const v=fixVal(m[m.length-3],rg);if(v!=null&&!labs.some(l=>l.k===k))labs.push({k,v,date:ymdOf(m[m.length-2]+'/'+m[m.length-1])});line=line.slice(0,m.index)}}
+  const tok=line.trim().split(/\s+/).map(t=>t.replace(/^[Ss](?=(mg|mL|ml)$)/,'5').replace(/^(\d+)[Oo](?=\D|$)/,'$10'));const ri=tok.findIndex((t,i)=>RT.test(t.toUpperCase())&&i>0&&(isFreq(tok[i+1]||'')||/^(Q|BID|TID|HS)/i.test(tok[i+1]||'')));if(ri<1)continue;
+  const route=tok[ri].toUpperCase(),freq=nFreq(tok[ri+1]);let j=ri-1,dose='';
+  if(/^(mg|ml|g|mcg|ug|µg|unit|units|u|iu|meq|tab|cap|gtt|puff|drop|drops|amp|vial|bot)$/i.test(tok[j])&&/^\d/.test(tok[j-1]||'')){dose=tok[j-1]+' '+tok[j];j-=2}else if(/^\d[\d.]*(mg|ml|g|mcg|ug|unit|u|iu|meq|tab|cap|amp|vial)$/i.test(tok[j])){dose=tok[j].replace(/^([\d.]+)/,'$1 ');j--}
+  if(/^[A-Za-z]+$/.test(tok[j]||'')&&/^\d[\d.]*$/.test(tok[j-1]||''))j-=2;else if(/^\d[\d.]*[A-Za-z]+$/.test(tok[j]||''))j--;
+  let nt=tok.slice(0,j+1);const abxMark=/[#$]\d|抗/.test(nt.slice(0,3).join(' '));const fi=nt.findIndex(t=>/[A-Za-z]{3}/.test(t));if(fi<0)continue;let name=nt.slice(fi).join(' ');name=name.replace(/^[^A-Za-z]+/,'').replace(/\(([^)]*)\)/g,(m,c)=>/[A-Za-z]{3}/.test(c)?m:'').replace(/([A-Za-z]{3})(\d)/g,'$1 $2').replace(/[|\[\]{}]+/g,'').replace(/[-–—·…:]{2,}.*$/,'').replace(/\([^A-Za-z)]*\)/g,'').replace(/\s+/g,' ').trim();if(!name)continue;
+  const rest=tok.slice(ri+2).join(' ');const dts=[...rest.matchAll(/(\d{1,2})\/(\d{2})\s*(\d{1,2}):?(\d{2})/g)];const start=dts[0]?ymdOf(dts[0][1]+'/'+dts[0][2]):'';const end=dts[1]?ymdOf(dts[1][1]+'/'+dts[1][2],start):'';
+  name=name.charAt(0).toUpperCase()+name.slice(1);
+  const it={name,dose,route,freq,start,end,abx:abxMark||clsOf({name})==='抗感染'};it.cls=it.abx?'抗感染':clsOf(it);meds.push(it)}
+ return {meds,labs}}
+async function sampleEngine(){try{if(!window.claude||!window.claude.use)return null;const s=await Promise.race([window.claude.use('sample'),new Promise(r=>setTimeout(()=>r(null),4000))]);if(!s)return null;const l=await s.limits();return l&&l.images?s:null}catch(e){return null}}
+async function byClaude(s,blob){
+ if(RXM==='home'){const pr=`這是病人居家用藥（HomeMed）的截圖，可能是門診處方、藥袋、出院帶藥單、健保雲端藥歷或護理入院評估的用藥欄。請讀出每一項藥品，只輸出 JSON，不要其他文字：
+{"meds":[{"name":"藥品名稱，學名加括號內商品名與規格，照原文，如 Dapagliflozin (Forxiga Film-Coated Tablets 10mg)","dose":"每次劑量：數量加單位，如 1 Drop、450 IU；單位欄空白時寫成 1#","route":"途徑，如 PO、SC、OU，沒有就留空","freq":"頻率原文，如 QD、BID、HS、QDPC、STAT","start":"開始日期 YYYY-MM-DD","end":"結束日期 YYYY-MM-DD","days":"給藥天數，數字"}]}
+常見格式：(1) 開始日、結束日、藥名、劑量、單位、頻次、天數、來源院所、總量；(2) 自費、處方日、開始日、結束日、醫師、藥名、劑量、單位、途徑、頻次、天數、科別、門診用藥、總量。不要輸出醫師姓名、院所名稱、科別或總量。每一列都列出（舊處方也列），看不清楚的欄位留空字串，不要猜。`;
+  const r=await s(pr,{images:[blob],modelTier:'default'});const t=r.text||'';const j=JSON.parse(t.slice(t.indexOf('{'),t.lastIndexOf('}')+1));
+  const dt=x=>{const m=String(x||'').match(/(20\d\d)\D(\d{1,2})\D(\d{1,2})/);return m?`${m[1]}-${pad(+m[2])}-${pad(+m[3])}`:''};
+  return {meds:(j.meds||[]).filter(m=>m&&m.name).map(m=>({name:String(m.name),dose:String(m.dose||''),route:String(m.route||'').toUpperCase(),freq:String(m.freq||'').toUpperCase(),start:dt(m.start),end:dt(m.end),days:String(m.days||'').replace(/\D/g,''),note:''})),labs:[]}}
+ const prompt=`這是醫院醫令系統的用藥清單截圖（可能附有檢驗值小視窗）。請讀出每一列藥品，只輸出 JSON，不要其他文字：
+{"meds":[{"name":"藥品名稱含規格，如 Cefazolin 1000 mg/Vial","dose":"使用劑量含單位，如 1000 mg","route":"途徑，如 IVD、PO、SC、OU、INHL","freq":"頻率原文，如 Q12H、BIDPC","start":"開始日期 MM/DD","end":"截止日期 MM/DD","abx":true或false（抗生素／抗黴菌／抗病毒，或「!」欄有「抗」標記）,"cls":"從這些分類擇一：${CLS.join('、')}"}],"labs":[{"item":"cr|alt|ast|na|k|mg|ca|p|hb|plt|crp|inr|ldl|a1c|ua 之一（a1c＝HbA1c，ua＝uric acid）","value":數字,"date":"MM/DD"}]}
+看不清楚的欄位留空字串，不要猜。檢驗值只收上述項目。`;
+ const r=await s(prompt,{images:[blob],modelTier:'default'});const t=r.text||'';const j=JSON.parse(t.slice(t.indexOf('{'),t.lastIndexOf('}')+1));
+ const meds=(j.meds||[]).filter(m=>m&&m.name).map(m=>{const start=ymdOf(m.start);const it={name:String(m.name),dose:String(m.dose||''),route:String(m.route||'').toUpperCase(),freq:String(m.freq||'').toUpperCase(),start,end:ymdOf(m.end,start),abx:!!m.abx,cls:CLS.includes(m.cls)?m.cls:''};if(it.abx)it.cls='抗感染';if(!it.cls)it.cls=clsOf(it);return it});
+ const labs=(j.labs||[]).map(l=>{const k=String(l.item||'').toLowerCase(),rg=(LABMAP.find(x=>x[0]===k)||[])[2];const v=rg?fixVal(l.value,rg):null;return v==null?null:{k,v,date:ymdOf(l.date)}}).filter(Boolean);
+ return {meds,labs}}
+let tessP=null;
+function tess(){return tessP||(tessP=(window.Tesseract?Promise.resolve():addS('../tess/tesseract.min.js')).then(()=>Tesseract.createWorker('eng',1,{workerPath:'../tess/worker.min.js',corePath:'../tess/',langPath:'../tess/',gzip:true})).then(async w=>{await w.setParameters({tessedit_pageseg_mode:'6',preserve_interword_spaces:'1'});return w}).catch(e=>{tessP=null;throw e}))}
+async function prep(blob){const img=await createImageBitmap(blob);const sc=Math.min(2,4000/img.width);const c=document.createElement('canvas');c.width=img.width*sc;c.height=img.height*sc;const x=c.getContext('2d');x.drawImage(img,0,0,c.width,c.height);const d=x.getImageData(0,0,c.width,c.height),a=d.data;for(let i=0;i<a.length;i+=4){const l=.299*a[i]+.587*a[i+1]+.114*a[i+2];const v=l<135?0:255;a[i]=a[i+1]=a[i+2]=v}x.putImageData(d,0,0);return c}
+async function shrink(blob){const img=await createImageBitmap(blob);const sc=Math.min(1,2000/img.width);if(sc===1&&blob.size<4e6)return blob;const c=document.createElement('canvas');c.width=img.width*sc;c.height=img.height*sc;c.getContext('2d').drawImage(img,0,0,c.width,c.height);return await new Promise(r=>c.toBlob(r,'image/jpeg',.9))}
+let RX=null,RXT='',RXM='meds';
+function rxOpen(mode){RXM=mode==='home'?'home':'meds';RX={meds:[],labs:[]};modal(RXM==='home'?'從截圖匯入 HomeMed':'從截圖匯入用藥',`<div class="w drop" id="rxz" tabindex="0"><b>貼上截圖</b>（⌘V／Ctrl+V）、拖曳圖片到這裡，或<label class="btn sm" style="display:inline-flex;align-items:center;margin-left:6px">選擇圖片<input type="file" id="rxf" accept="image/*" hidden></label><p class="note">${RXM==='home'?'可用門診處方、藥袋、出院帶藥或雲端藥歷的截圖。':'也可以直接貼上從醫令系統複製的文字。'}請先裁掉姓名、病歷號等個資。</p></div><div class="w" id="rxs"></div><div class="w" id="rxr"></div>`,f=>rxApply(f),'匯入勾選項目');setTimeout(()=>$('rxz')&&$('rxz').focus(),50)}
+async function rxImage(blob){const st=$('rxs');if(!st)return;st.innerHTML=`<img src="${URL.createObjectURL(blob)}" alt="截圖預覽" style="max-width:100%;max-height:180px;border-radius:8px;border:1.5px solid var(--line)"><p class="sub" id="rxm">辨識中…</p>`;
+ try{const s=await sampleEngine();let r,how;
+  if(s){$('rxm').textContent='由 Claude 辨識中（約 10–30 秒）…';r=await byClaude(s,await shrink(blob));how='由 Claude 辨識'}
+
+  else{$('rxm').textContent='本機離線辨識中（第一次需載入辨識元件）…';const w=await tess();const c=await prep(blob);const {data}=await w.recognize(c);RXT=data.text;window.__rxt=RXT;r=RXM==='home'?parseHome(data.text):parseText(data.text);how='本機離線辨識（較易出錯，請逐項核對）'}
+  if(RXM==='home'){r=homeTidy(r);const n=r.meds.filter(m=>m.old).length;$('rxm').textContent=`${how}：找到 ${r.meds.length} 項藥品${n?`，其中 ${n} 項在入院前已結束或為單次用藥，預設不勾選`:''}。請核對後勾選匯入。`}else
+  $('rxm').textContent=`${how}：找到 ${r.meds.length} 項藥品、${r.labs.length} 項檢驗值。請核對後勾選匯入。`;RX=r;rxRender()}
+ catch(e){const m=$('rxm');if(m)m.textContent='辨識失敗：'+(e&&e.message?e.message:'請改用較清晰的截圖，或在離線版使用本機辨識')}}
+function rxRender(){const p=P(),el=$('rxr');if(!el)return;
+ if(RXM==='home'){const ex=m=>p.home.find(x=>low(x.name).split(/[\s(]/)[0]===low(m.name).split(/[\s(]/)[0]);const PL=S.home.fields.find(f=>f.k==='plan').o;
+  el.innerHTML=RX.meds.length?`<div class="scroll"><table class="rxt"><thead><tr><th>匯入</th><th>藥名</th><th>劑量</th><th>途徑</th><th>頻次</th><th>住院處置</th><th>備註</th><th></th></tr></thead><tbody>${RX.meds.map((m,i)=>`<tr><td><input type="checkbox" name="rk${i}" ${m.old?'':'checked'} aria-label="匯入 ${esc(m.name)}"></td><td><input name="rn${i}" value="${esc(m.name)}"></td><td><input name="rd${i}" value="${esc(m.dose)}" style="width:6em"></td><td><input name="rr${i}" value="${esc(m.route)}" style="width:4.5em"></td><td><input name="rf${i}" value="${esc(m.freq)}" style="width:6em"></td><td><select name="rp${i}">${PL.map(o=>`<option ${o==='待評估'?'selected':''}>${esc(o)}</option>`).join('')}</select></td><td><input name="ro${i}" value="${esc(m.note||'')}" style="width:8em"></td><td>${m.old?'<span class="pill">已結束</span>':ex(m)?'<span class="pill m">已有，將更新</span>':'<span class="pill t">新增</span>'}</td></tr>`).join('')}</tbody></table></div>`:'<p class="sub">沒有辨識到藥品。</p>';return}const ex=m=>p[m.abx?'abx':'meds'].find(x=>isAct(x)&&low(x.name).split(/[\s(]/)[0]===low(m.name).split(/[\s(]/)[0]&&(!x.route||!m.route||x.route===m.route));
+ el.innerHTML=(RX.meds.length?`<div class="scroll"><table class="rxt"><thead><tr><th>匯入</th><th>藥名</th><th>劑量</th><th>途徑</th><th>頻率</th><th>開始</th><th>截止</th><th>分類</th><th></th></tr></thead><tbody>${RX.meds.map((m,i)=>`<tr><td><input type="checkbox" name="rk${i}" checked aria-label="匯入 ${esc(m.name)}"></td><td><input name="rn${i}" value="${esc(m.name)}"></td><td><input name="rd${i}" value="${esc(m.dose)}" style="width:7em"></td><td><input name="rr${i}" value="${esc(m.route)}" style="width:4.5em"></td><td><input name="rf${i}" value="${esc(m.freq)}" style="width:6em"></td><td><input type="text" name="rs${i}" value="${esc(m.start)}" placeholder="12/22" style="width:7.5em"></td><td><input type="text" name="re${i}" value="${esc(m.end)}" placeholder="12/22" style="width:7.5em"></td><td><select name="rc${i}">${CLS.map(c=>`<option ${c===m.cls?'selected':''}>${esc(c)}</option>`).join('')}</select></td><td>${ex(m)?'<span class="pill m">更新</span>':'<span class="pill t">新增</span>'}</td></tr>`).join('')}</tbody></table></div>
+ <label class="chk"><input type="checkbox" name="rstop"> 截圖中沒有、但目前「使用中」的藥品與抗生素，設為今日停用</label>`:'<p class="sub">沒有辨識到藥品。</p>')+
+ (RX.labs.length?`<b style="display:block;margin-top:12px">檢驗值（寫入每日紀錄；LDL、HbA1c、UA 寫入不定期檢驗）</b><div class="chips" style="margin-top:6px">${RX.labs.map((l,i)=>`<label class="chk"><input type="checkbox" name="lk${i}" checked> ${esc(SLK[l.k]||(FL[l.k]?FL[l.k][1]:l.k))} ${esc(l.v)}${l.date?'（'+esc(md(l.date))+'）':''}</label>`).join('')}</div>`:'')}
+function rxApply(f){const p=P();if(!RX||(!RX.meds.length&&!RX.labs.length)){toast('請先貼上截圖',false);return false}
+ if(RXM==='home'){const E=f.elements;const rows=RX.meds.map((m,i)=>E['rk'+i]&&E['rk'+i].checked?{name:E['rn'+i].value.trim(),dose:E['rd'+i].value.trim(),route:E['rr'+i].value.trim().toUpperCase(),freq:E['rf'+i].value.trim().toUpperCase(),plan:E['rp'+i].value,note:E['ro'+i].value.trim()}:null).filter(x=>x&&x.name);let add=0,upd=0;
+  mut('',()=>{for(const r of rows){const k1=low(r.name).split(/[\s(]/)[0];const x=p.home.find(x=>low(x.name).split(/[\s(]/)[0]===k1);if(x){Object.assign(x,{name:r.name,dose:r.dose||x.dose,route:r.route||x.route,freq:r.freq||x.freq,note:r.note||x.note});upd++}else{p.home.push(r);add++}}});
+  toast(`HomeMed 已匯入：新增 ${add}、更新 ${upd} 項`,true);return}
+ const rows=RX.meds.map((m,i)=>f.elements['rk'+i]&&f.elements['rk'+i].checked?{name:f.elements['rn'+i].value.trim(),dose:f.elements['rd'+i].value.trim(),route:f.elements['rr'+i].value.trim().toUpperCase(),freq:f.elements['rf'+i].value.trim().toUpperCase(),start:normDate(f.elements['rs'+i].value)||'',end:normDate(f.elements['re'+i].value)||'',cls:f.elements['rc'+i].value}:null).filter(x=>x&&x.name);
+ const labs=RX.labs.filter((l,i)=>f.elements['lk'+i]&&f.elements['lk'+i].checked);const stop=f.elements.rstop&&f.elements.rstop.checked;let add=0,upd=0;
+ mut('',()=>{const seen=new Set();
+  for(const r of rows){const key=r.cls==='抗感染'?'abx':'meds';const arr=p[key];const k1=low(r.name).split(/[\s(]/)[0];const x=arr.find(x=>isAct(x)&&low(x.name).split(/[\s(]/)[0]===k1&&(!x.route||!r.route||x.route===r.route));
+   const v={start:r.start||TODAY,end:r.end&&r.end>=TODAY?'':r.end,name:r.name,dose:r.dose,freq:r.freq,route:r.route,cls:r.cls};
+   if(x){Object.assign(x,{dose:v.dose||x.dose,freq:v.freq||x.freq,route:v.route||x.route,cls:v.cls,start:x.start||v.start});seen.add(x);upd++}else{const o=key==='abx'?{...v,ind:''}:v;arr.push(o);seen.add(o);add++}}
+  if(stop)for(const k of ['meds','abx'])p[k].forEach(x=>{if(isAct(x)&&!seen.has(x))x.end=TODAY});
+  for(const l of labs){const d=l.date||TODAY;if(SLK[l.k]){let r=p.slab.find(x=>x.date===d);if(!r){r={date:d,ldl:'',a1c:'',ua:'',note:''};p.slab.push(r)}r[l.k]=String(l.v);continue}p.flow.v[l.k]=p.flow.v[l.k]||{};p.flow.v[l.k][d]=String(l.v);if(!p.flow.dates.includes(d))p.flow.dates.push(d)}});
+ toast(`已匯入：新增 ${add}、更新 ${upd} 項藥品${labs.length?'，'+labs.length+' 項檢驗值':''}`,true)}
+function rxPaste(e){if($('ov').hidden||!$('rxz'))return;const it=[...(e.clipboardData||{}).items||[]];const im=it.find(i=>i.type.startsWith('image/'));if(im){e.preventDefault();rxImage(im.getAsFile());return}
+ const t=(e.clipboardData||window.clipboardData).getData('text');if(t&&e.target.closest&&e.target.closest('#rxz')){e.preventDefault();RX=RXM==='home'?homeTidy(parseHome(t.replace(/\t/g,' '))):parseText(t.replace(/\t/g,' '));$('rxs').innerHTML=`<p class="sub" id="rxm">從貼上的文字找到 ${RX.meds.length} 項藥品、${RX.labs.length} 項檢驗值。</p>`;rxRender()}}
+document.addEventListener('paste',rxPaste);
+document.addEventListener('change',e=>{if(e.target.id==='rxf'&&e.target.files[0])rxImage(e.target.files[0]);if(e.target.id==='prevf'&&e.target.files[0]){prevFromFile(e.target.files[0]);e.target.value=''}});
+document.addEventListener('dragover',e=>{if(e.target.closest&&e.target.closest('#rxz'))e.preventDefault()});
+document.addEventListener('drop',e=>{const z=e.target.closest&&e.target.closest('#rxz');if(!z)return;e.preventDefault();const f=[...e.dataTransfer.files].find(f=>f.type.startsWith('image/'));if(f)rxImage(f)});
+
+/* ---- backup ---- */
+function restore(txt,mode){let d;try{d=JSON.parse(txt);if(!Array.isArray(d.patients))throw 0}catch(e){toast('檔案格式不正確，未匯入',false);return false}
+ if(mode==='merge'){let r;mut('',()=>{r=merge(d);ui.page='dash'});toast(`已合併：新增 ${r.add}、更新 ${r.upd}、保留本機 ${r.keep}${r.rm?'、移除 '+r.rm:''} 位病人`,true);return true}
+ mut(`已取代為備份檔的 ${d.patients.length} 位病人`,()=>{d.patients.forEach(maskP);d.masked=true;d.staffMasked=true;d.lastBackup=db.lastBackup;db=d;snapAll();ui.page='dash'});return true}
+function merge(d){const L=new Map(db.patients.map(p=>[p.id,p])),dl=new Map();
+ [...(db.del||[]),...(d.del||[])].forEach(x=>{if(!dl.has(x.id)||dl.get(x.id)<x.at)dl.set(x.id,x.at)});
+ const r={add:0,upd:0,keep:0,rm:0};
+ d.patients.forEach(q=>{maskP(q);const p=L.get(q.id),da=dl.get(q.id);
+  if(!p){if(da&&da>=(q.upd||''))return;db.patients.push(q);r.add++;return}
+  if((q.upd||'')>(p.upd||'')){Object.keys(p).forEach(k=>delete p[k]);Object.assign(p,q);r.upd++}else r.keep++});
+ db.patients=db.patients.filter(p=>{const da=dl.get(p.id);if(da&&da>(p.upd||'')){r.rm++;return false}return true});
+ db.del=[...dl].map(([id,at])=>({id,at}));
+ db.opts=db.opts||{};const o=d.opts||{};['dr','res'].forEach(k=>{if(o[k])db.opts[k]=[...new Set([...(db.opts[k]||[]),...o[k]])]});
+ if(o.flowx){const fx=db.opts.flowx||[];o.flowx.forEach(x=>{if(!fx.some(y=>y.k===x.k))fx.push(x)});db.opts.flowx=fx}
+ if((d.savedAt||'')>(db.savedAt||'')){db.savedAt=d.savedAt;db.savedBy=d.savedBy}
+ snapAll();return r}
+async function saveFile(name,blob){let ok=false;
+ try{const dl=window.claude?.use?await Promise.race([window.claude.use('downloads'),new Promise(r=>setTimeout(()=>r(null),3000))]):null;if(dl){await dl.save({filename:name,data:blob});ok=true}}catch(e){if(window.claude?.use){toast('未下載：'+(e&&e.message||'已取消'),false);return false}}
+ if(!ok){try{const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},2000);ok=true}catch(e){}}
+ return ok}
+/* ===== 轉出病人封存 ===== */
+const ARC_KEEP=6;
+const ymOf=d=>String(d||'').slice(0,7);
+function prevMonth(){const d=new Date(TODAY+'T00:00');d.setDate(1);d.setMonth(d.getMonth()-1);return ymd(d).slice(0,7)}
+function firstWorkday(ym){const d=new Date(ym+'-01T00:00');while(d.getDay()===0||d.getDay()===6)d.setDate(d.getDate()+1);return ymd(d)}
+function arcDue(){const pm=prevMonth();db.arcDone=db.arcDone||{};if(db.arcDone[pm])return null;if(TODAY<firstWorkday(TODAY.slice(0,7)))return null;if(ui.arcSnooze===TODAY)return null;
+ const n=db.patients.filter(p=>p.status==='archived'&&ymOf(p.discharge)===pm).length;return {pm,n}}
+const L2=a=>a.filter(Boolean).join('\n');
+function arcRows(p){const c=calc(p),sb=sbarOf(p),LG=logOf(p),last=LG[LG.length-1];
+ const R=[[`■ ${p.bed}　${p.name}　${p.chart}　${p.sex||''}　${p.birth||''}`,''],
+ ['住院',`DOA ${p.doa||'—'}　入 CCU ${p.ccuIn||'—'}　轉出 ${p.discharge||'—'}`],
+ ['身高／體重',`${p.ht?p.ht+' cm':'—'} / ${c.bw?(+c.bw.toFixed(1))+' kg':'—'}`],
+ ['過敏',p.allergy||'—'],['主治／住院醫師',[p.dr,p.resident].filter(Boolean).join('／')||'—'],
+ ['入院診斷',L2(sb.adx.map(a=>a.text))||'—'],['病史',L2(sb.hx)||'—'],
+ ['診斷標籤',p.dx.filter(x=>x.on).map(x=>x.t+(x.note?'('+x.note+')':'')).join('、')||'—'],
+ ['管路',p.dev.filter(x=>x.on).map(x=>x.t+(x.note?' '+x.note:'')).join('、')||'—'],
+ ['HomeMed',L2((p.home||[]).map(h=>`${h.name} ${h.dose||''} ${h.route||''} ${h.freq||''}（${h.plan||''}）`))||'—'],
+ ['住院用藥',L2(p.meds.map(m=>`${m.start||''}～${m.end||''}　${m.name} ${m.dose||''} ${m.route||''} ${m.freq||''}`))||'—'],
+ ['抗生素',L2(p.abx.map(m=>`${m.start||''}～${m.end||''}　${m.name} ${m.dose||''} ${m.freq||''}${m.ind?'（'+m.ind+'）':''}`))||'—'],
+ ['培養',L2((p.cx||[]).map(x=>`${x.date||''} ${x.site||''} ${x.org||''} ${x.sens||''}`))||'—'],
+ ['TDM',L2((p.tdm||[]).map(x=>Object.values(x).filter(Boolean).join(' ')))||'—'],
+ ['Echo',L2((p.echo||[]).map(x=>`${x.date||''} ${x.lvef?'EF '+x.lvef+'%':''} ${x.text||''}`))||'—'],
+ ['CAG',L2((p.cag||[]).map(x=>`${x.date||''} ${x.text||''}`))||'—'],
+ ['其他檢查',L2((p.exam||[]).map(x=>`${x.date||''} ${x.type||''}：${x.text||''}`))||'—'],
+ ['不定期檢驗',L2((p.slab||[]).map(x=>`${x.date||''} ${x.ldl?'LDL '+x.ldl:''} ${x.a1c?'HbA1c '+x.a1c:''} ${x.ua?'UA '+x.ua:''}`))||'—'],
+ ['藥師紀錄',L2((p.notes||[]).slice().sort((a,b)=>String(a.date).localeCompare(String(b.date))).map(x=>`${x.date||''} ${x.text||''}`))||'—'],
+ ['最後 SBAR',last?`${last.date}\n${last.text}`:(p.sbar||'—')],[]];
+ return R.map(r=>r.map(v=>String(v).slice(0,32000)))}
+async function arcExport(year,prevFile){try{await loadX()}catch(e){toast('無法載入 Excel 元件',false);return null}
+ let old=[];if(prevFile){try{const d=JSON.parse(await prevFile.text());old=Array.isArray(d.patients)?d.patients:[]}catch(e){toast('封存檔格式不正確',false);return null}}
+ const mine=db.patients.filter(p=>p.status==='archived'&&String(p.discharge||'').startsWith(year));
+ const by=new Map();old.filter(p=>String(p.discharge||'').startsWith(year)).forEach(p=>by.set(p.id,p));mine.forEach(p=>{const o=by.get(p.id);if(!o||(p.upd||'')>=(o.upd||''))by.set(p.id,p)});
+ const all=[...by.values()].sort((a,b)=>String(a.discharge).localeCompare(String(b.discharge))||String(a.bed).localeCompare(String(b.bed)));
+ if(!all.length){toast(`${year} 年沒有轉出病人`,false);return null}
+ const wb=XLSX.utils.book_new();
+ for(let m=1;m<=12;m++){const ym=`${year}-${pad(m)}`,ps=all.filter(p=>ymOf(p.discharge)===ym);if(!ps.length)continue;
+  const aoa=[[`${year} 年 ${m} 月轉出病人（${ps.length} 位）`,''],[]];ps.forEach(p=>aoa.push(...arcRows(p)));
+  const ws=XLSX.utils.aoa_to_sheet(aoa);ws['!cols']=[{wch:16},{wch:110}];XLSX.utils.book_append_sheet(wb,ws,`${m}月`)}
+ const ab=XLSX.write(wb,{bookType:'xlsx',type:'array'});
+ const ok1=await saveFile(`CCU轉出病人_${year}.xlsx`,new Blob([ab],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}));if(!ok1)return null;
+ const ok2=await saveFile(`CCU轉出病人_${year}.json`,new Blob([JSON.stringify({kind:'ccu-archive',year,exportedAt:nowS(),patients:all})],{type:'application/json'}));if(!ok2)return null;
+ return {all,mine}}
+function arcModal(){const pm=prevMonth(),yr=pm.slice(0,4),pg=(db.arcPurged||{})[yr]||0;
+ modal('匯出轉出病人',`<p class="w">產生 <b>CCU轉出病人_年份.xlsx</b>（每月一個工作表，方便查詢與複製）與同名 <b>.json</b> 封存檔（之後再轉入時可讀回）。兩個檔案請存在同一個資料夾，每次匯出覆蓋舊檔即可。</p>
+ <label>年份<input name="yr" value="${yr}" inputmode="numeric"></label>
+ <label class="w">上次匯出的封存檔（.json）${pg?`<b style="color:var(--hi)">　這個年份已有 ${pg} 位病人移出 App，請選上次的 CCU轉出病人_${yr}.json，匯出的檔案才會完整</b>`:'（選填）'}<input type="file" name="pf" accept=".json,application/json"></label>
+ <p class="note">檔案內姓名、病歷號已遮蔽，但病史內容完整，請存在醫院電腦或加密資料夾。</p>`,async f=>{const yr2=f.elements.yr.value.trim(),pf=f.elements.pf.files[0];const py=(db.arcPurged||{})[yr2]||0;
+  if(py&&!pf){toast(`請選上次的 CCU轉出病人_${yr2}.json，否則已移出的 ${py} 位不會出現在新檔案`,false);return false}
+  close();const r=await arcExport(yr2,pf);if(!r)return;
+  db.arcDone=db.arcDone||{};for(let m=1;m<=12;m++){const ym=`${yr2}-${pad(m)}`;if(ym<TODAY.slice(0,7))db.arcDone[ym]=nowS()}save();
+  toast(`已匯出 ${r.all.length} 位轉出病人`,true);
+  const cut=(()=>{const d=new Date(TODAY+'T00:00');d.setMonth(d.getMonth()-ARC_KEEP);return ymd(d)})();
+  const old=r.mine.filter(p=>p.discharge&&p.discharge<=cut);
+  if(old.length)setTimeout(()=>modal('移出較舊的轉出病人',`<p class="w">有 ${old.length} 位病人轉出已超過 ${ARC_KEEP} 個月（${esc(cut)} 以前），資料已包含在剛匯出的檔案中。要從 App 移出以節省空間嗎？</p><p class="note">${old.map(p=>esc(p.bed+' '+p.name+'（'+md(p.discharge)+'）')).join('、')}</p><p class="note">之後再轉入時，可在新病人的「前次住院」選擇封存檔帶入。</p>`,()=>mut(`已移出 ${old.length} 位`,()=>{const ids=new Set(old.map(p=>p.id));db.patients=db.patients.filter(p=>!ids.has(p.id));db.arcPurged=db.arcPurged||{};old.forEach(p=>{const y=String(p.discharge).slice(0,4);db.arcPurged[y]=(db.arcPurged[y]||0)+1})}),'移出'),400)},'匯出')}
+/* ===== 再次轉入：帶入前次資料 ===== */
+const sn=n=>String(n||'').trim().charAt(0);
+function prevMatch(p,pool){return pool.filter(q=>q.id!==p.id&&q.status!=='active'&&q.chart&&p.chart&&String(q.chart).slice(-4)===String(p.chart).slice(-4)&&sn(q.name)===sn(p.name)&&(!p.birth||!q.birth||p.birth===q.birth)).sort((a,b)=>String(b.discharge).localeCompare(String(a.discharge)))}
+function carryPrev(p,q){const sb=sbarOf(q),LG=logOf(q),last=LG[LG.length-1];
+ p.prev=(p.prev||[]).filter(x=>x.id!==q.id);p.prev.unshift({id:q.id,doa:q.doa,ccuIn:q.ccuIn,discharge:q.discharge,adx:sb.adx.map(a=>a.text),hx:sb.hx,abx:q.abx.map(m=>`${m.start||''}～${m.end||''} ${m.name} ${m.dose||''} ${m.freq||''}`),notes:(q.notes||[]).slice(-5).map(x=>`${x.date||''} ${x.text||''}`),sbar:last?last.date+'\n'+last.text:''});
+ ['ht','allergy','sex','birth'].forEach(k=>{if(!p[k]&&q[k])p[k]=q[k]});if(!p.bw&&q.bw)p.bw=q.bw;
+ (q.dx||[]).forEach(x=>{if(!x.on)return;const y=p.dx.find(z=>z.t===x.t);if(y){y.on=true;y.note=y.note||x.note}else p.dx.push(JSON.parse(JSON.stringify(x)))});
+ const key=h=>low(h.name).replace(/[^a-z0-9]/g,'').slice(0,13);(q.home||[]).forEach(h=>{if(!p.home.some(x=>key(x)===key(h)))p.home.push(Object.assign({},h,{plan:'待評估',note:[h.note,'前次住院帶入'].filter(Boolean).join('；')}))});
+ ['echo','cag','exam','slab'].forEach(k=>{p[k]=p[k]||[];(q[k]||[]).forEach(x=>{const j=JSON.stringify(x);if(!p[k].some(y=>JSON.stringify(y)===j))p[k].push(JSON.parse(j))})})}
+function prevAsk(p,list,src){const q=list[0];modal('曾經住過 CCU',`<p class="w">${esc(p.name)}（${esc(p.chart)}）可能是 ${esc(md(q.discharge)||'—')} 轉出的 ${esc(q.bed)} 病人${src?'（來自封存檔）':''}。要帶入前次資料嗎？</p><p class="note">會帶入：身高、過敏、診斷標籤、病史與入院診斷、HomeMed（處置改為待評估）、Echo／CAG／其他檢查、不定期檢驗，並在「前次住院」顯示前次抗生素、藥師紀錄與最後 SBAR。每日紀錄、住院用藥、抗生素、交班紀錄不會帶入。</p>`,()=>mut('已帶入前次住院資料',()=>carryPrev(p,q)),'帶入')}
+async function prevFromFile(file){const p=P();let d;try{d=JSON.parse(await file.text())}catch(e){toast('封存檔格式不正確',false);return}
+ const pool=(Array.isArray(d.patients)?d.patients:[]).map(q=>Object.assign({},q,{status:'archived'}));const m=prevMatch(p,pool);
+ if(!m.length){toast('封存檔裡沒有找到病歷號末 4 碼、姓氏（與生日）相同的病人',false);return}prevAsk(p,m,true)}
+function prevCard(p){const L=p.prev||[];const inApp=prevMatch(p,db.patients).filter(q=>!L.some(x=>x.id===q.id));
+ return `<div class="card"><div class="ch"><h3>前次住院</h3><span class="pill">${L.length} 次</span></div>${L.length?L.map(x=>`<details class="hist"><summary><b>${esc(md(x.doa)||'—')}～${esc(md(x.discharge)||'—')}</b> <span class="sub">${esc((x.adx||[])[0]||'')}</span></summary><dl class="info"><div class="w"><dt>入院診斷</dt><dd>${esc((x.adx||[]).join('；')||'—')}</dd></div><div class="w"><dt>病史</dt><dd>${esc((x.hx||[]).join('；')||'—')}</dd></div><div class="w"><dt>抗生素</dt><dd>${esc((x.abx||[]).join('\n')||'—').replace(/\n/g,'<br>')}</dd></div><div class="w"><dt>藥師紀錄（最後 5 筆）</dt><dd>${esc((x.notes||[]).join('\n')||'—').replace(/\n/g,'<br>')}</dd></div></dl>${x.sbar?`<pre class="ho">${esc(x.sbar)}</pre>`:''}</details>`).join(''):`<p class="sub">${inApp.length?`App 內找到 ${inApp.length} 筆可能的前次住院。`:'沒有前次住院資料。'}</p>`}
+ <div class="fbar">${inApp.length?'<button class="btn sm pri" data-act="prevApp">從已轉出病人帶入</button>':''}<label class="btn sm" style="cursor:pointer">從封存檔帶入<input type="file" id="prevf" accept=".json,application/json" hidden></label></div><p class="note">比對病歷號末 4 碼、姓氏與生日。</p></div>`}
+async function dlBackup(){const ns=nowS().replace(/[-:]/g,'').replace(' ','_'),name=`CCU查房備份_${ns}_${DEVN}.json`,data=JSON.stringify(db);let ok=false;
+ try{const dl=window.claude?.use?await Promise.race([window.claude.use('downloads'),new Promise(r=>setTimeout(()=>r(null),3000))]):null;if(dl){await dl.save({filename:name,data:new Blob([data],{type:'application/json'})});ok=true}}catch(e){if(window.claude?.use){toast('未下載：'+(e&&e.message||'已取消'),false);return}}
+ if(!ok){try{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([data],{type:'application/json'}));a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},2000);ok=true}catch(e){}}
+ if(ok){db.lastBackup=nowS();save();bkInfo();toast('已下載備份檔',false)}else copy(data)}
+const nowS=()=>{const d=new Date();return ymd(d)+' '+pad(d.getHours())+':'+pad(d.getMinutes())};
+function bkInfo(){const sv=$('sv');if(sv){const a=db.savedAt;const old=a&&a.slice(0,10)!==TODAY;sv.textContent=a?`資料更新於 ${a.slice(5,10).replace('-','/')} ${a.slice(11)}（${db.savedBy||'—'}）${old?'，不是今天的資料':''} · `:'';sv.style.color=old?'var(--hi)':''}
+ document.querySelectorAll('[data-act="dlBk"].qx').forEach(b=>b.textContent=DEVN==='iPad'?'匯出備份':'傳到 iPad');
+ const el=$('bk');if(!el)return;const n=db.lastBackup?days(db.lastBackup.slice(0,10)):null;el.textContent=n==null?'尚未備份 · ':n>=7?`距上次備份 ${n} 天，建議備份 · `:'';el.style.color=n==null||n>=7?'var(--hi)':''}
+document.addEventListener('change',e=>{if(e.target.id==='bkf'){const f=e.target.files[0];if(!f)return;const m=(document.querySelector('input[name=rmode]:checked')||{}).value||'merge';f.text().then(t=>{if(restore(t,m))close()})}});
+
+/* ---- actions ---- */
+const H={
+ dash:()=>{ui.page='dash';save();render()},
+ cat:d=>{ui.cat=d.c;save();ui.page==='alerts'?renderAlerts():renderDash()},
+ theme:()=>{ui.theme=TH[(TH.indexOf(ui.theme||'light')+1)%3];save();applyTheme();toast('外觀：'+THL[ui.theme],false)},
+ sel:d=>{ui.sel=d.id;ui.page='p';const p=P();if(p&&p.status!==ui.view)ui.view=p.status;save();render();scrollTo(0,0)},
+ view:d=>{ui.view=d.v;save();renderList()},
+ page:d=>{if(d.pg==='io')return H.io();ui.page=d.pg;save();render();scrollTo(0,0)},
+ sort:d=>{if(ui.sk===d.k)ui.sd=-(ui.sd||1);else{ui.sk=d.k;ui.sd=1}save();renderList()},
+ tab:d=>{ui.tab=d.t;save();renderP()},
+ close,
+ ack:d=>{const p=db.patients.find(x=>x.id===d.id);mut('',()=>{if(p.ack[d.k])delete p.ack[d.k];else p.ack[d.k]=TODAY})},
+ seen:d=>{const p=db.patients.find(x=>x.id===d.id);mut('',()=>p.seen=p.seen===TODAY?'':TODAY)},
+ chip:d=>{const p=P();mut('',()=>{const c=p[d.k][+d.i];c.on=!c.on})},
+ chipAdd:d=>modal('新增項目',`<label class="w">名稱<input name="t"></label>`,f=>{const t=f.elements.t.value.trim();if(!t)return false;mut('已新增',()=>P()[d.k].push({t,on:true,note:''}))}),
+ chipDel:d=>{const p=P();mut('已移除',()=>p[d.k].splice(+d.i,1))},
+ del:d=>{const p=P();mut('已刪除一筆',()=>p[d.k].splice(+d.i,1))},
+ stop:d=>{const p=P();mut('已設定今日停用',()=>p[d.k][+d.i].end=TODAY)},
+ edit:d=>{const p=P(),s=S[d.k],r=p[d.k][+d.i];modal('編輯'+s.title,fields(s.fields,r),f=>{const v=collect(s.fields,f);if(!v)return false;mut('已更新',()=>Object.assign(r,v))})},
+ addDate:()=>{const p=P(),v=normDate($('nd').value);if(v===null){toast('日期看不懂，可輸入 12/22、1222 或 2026-12-22',false);return}if(!v)return;if(p.flow.dates.includes(v)){toast('這個日期已存在',false);return}mut('已新增日期',()=>p.flow.dates.push(v))},
+ delDate:d=>{const p=P();mut(`已刪除 ${d.d}`,()=>{p.flow.dates=p.flow.dates.filter(x=>x!==d.d);for(const k in p.flow.v)delete p.flow.v[k][d.d]})},
+ editP:()=>{const p=P();modal('編輯基本資料',fields(pf(p),p),f=>{const v=pfCollect(p,f);if(!v)return false;mut('已更新基本資料',()=>maskP(Object.assign(p,v)))})},
+ newP:()=>{const free=BEDS.find(b=>!db.patients.some(p=>p.status==='active'&&p.bed===b))||'';modal('新增病人',fields(pf(null),{bed:free,sex:'男',doa:TODAY}),f=>{const v=pfCollect(null,f);if(!v)return false;if(!v.bed){toast('請填床位',false);return false}const p=maskP(Object.assign(blank(),v));mut('已新增病人',()=>{db.patients.push(p);ui.sel=p.id;ui.page='p';ui.view='active';ui.tab='base'});const m=prevMatch(p,db.patients);if(m.length)setTimeout(()=>prevAsk(p,m),300)})},
+ arch:()=>{const p=P();modal('轉出',`<p class="w">把 ${esc(p.bed)} ${esc(p.name)} 轉出？資料保留在「已轉出」，可以恢復。</p><label>轉出日<input type="text" name="d" value="${TODAY}" placeholder="例：12/22、1222 或 2026-12-22"></label>`,f=>mut('已轉出',()=>{p.status='archived';p.discharge=normDate(f.elements.d.value)||TODAY;ui.page='dash'}),'轉出')},
+ arcExp:()=>arcModal(),
+ lockSet:()=>window.__lock&&window.__lock.setup(),
+ lockNow:()=>window.__lock&&window.__lock.lock(),
+ arcLater:()=>{ui.arcSnooze=TODAY;save();render()},
+ prevApp:()=>{const p=P(),m=prevMatch(p,db.patients).filter(q=>!(p.prev||[]).some(x=>x.id===q.id));if(m.length)prevAsk(p,m)},
+ unarch:()=>{const p=P();mut('已恢復在床',()=>{p.status='active';p.discharge='';ui.view='active'})},
+ copyHo:()=>copy(summary(P())),
+ handAll:()=>copy(db.patients.filter(p=>p.status==='active').sort((a,b)=>String(a.bed).localeCompare(String(b.bed),undefined,{numeric:true})).map(summary).join('\n\n────────\n\n')),
+ imp:()=>$('xf').click(),
+ io:()=>modal('備份／還原',`<div class="w"><b>下載備份檔</b><p class="note" style="margin:4px 0 8px">把全部病人資料存成一個 .json 檔，檔名會帶日期時間與裝置（例如 CCU查房備份_20261222_0745_桌機.json）。用 AirDrop 或 iCloud 雲碟傳到 iPad，再到 iPad 的「備份／還原」選擇「合併」匯入。${db.lastBackup?'上次備份：'+esc(db.lastBackup):'尚未備份過'}</p><button type="button" class="btn pri" data-act="dlBk">下載備份檔</button></div>
+ <div class="w" style="margin-top:8px"><b>匯入備份檔</b><div style="display:grid;gap:6px;margin:6px 0 8px"><label class="note" style="display:flex;gap:8px;align-items:flex-start"><input type="radio" name="rmode" value="merge" checked style="width:auto;min-height:0;margin-top:3px"><span><b>合併（建議日常使用）</b>：同一位病人以較晚修改的版本為準，兩台裝置各自新增的病人都會保留。</span></label><label class="note" style="display:flex;gap:8px;align-items:flex-start"><input type="radio" name="rmode" value="replace" style="width:auto;min-height:0;margin-top:3px"><span><b>取代全部</b>：清掉這台裝置的資料，完全換成備份檔內容。第一次搬資料到新裝置時用這個（可清掉示範資料）。</span></label></div><input type="file" id="bkf" accept=".json,application/json"><p class="note" style="margin:6px 0 0">選好檔案就會立即匯入，按「復原」可救回。</p></div>
+ <details class="w" style="margin-top:8px"><summary class="sub" style="cursor:pointer;min-height:44px;display:flex;align-items:center">進階：用複製貼上搬資料</summary><label class="fg" style="display:grid;gap:4px">目前全部資料<textarea readonly style="min-height:90px">${esc(JSON.stringify(db))}</textarea></label><button type="button" class="btn sm" data-act="copyEx" style="margin-top:8px">複製</button><label class="fg" style="display:grid;gap:4px;margin-top:8px">貼上備份資料<textarea name="imp" style="min-height:90px"></textarea></label></details>`,f=>{const v=f.elements.imp&&f.elements.imp.value.trim();if(!v){return true}return restore(v,(document.querySelector('input[name=rmode]:checked')||{}).value||'merge')},'貼上匯入'),
+ dlBk:()=>dlBackup(),
+ dialSet:()=>{const p=P(),D=p.dialysis||{},i=dialInfo(p)||{};const SCH=['','W135','W246','W1357','W2467','QD','QOD','PRN'];const F=[{k:'mode',l:'透析方式',t:'sel',o:[['','（無／停止透析）'],'HD','SLED','CVVH','CVVHD','CVVHDF','PD']},{k:'sched',l:'時程（HD／SLED）',t:'sel',o:SCH.map(x=>[x,x||'（未填）'])},{k:'schedx',l:'其他時程（自行輸入，例：W3、隔日）'},{k:'qb',l:'Qb 血流（mL/min）',t:'num'},{k:'eff',l:'Effluent 流速（mL/h）',t:'num'},{k:'uf',l:'脫水速率（mL/h）',t:'num'},{k:'anti',l:'抗凝（例：heparin、citrate、無）'},{k:'since',l:'開始日期',t:'date'},{k:'note',l:'備註',t:'area'}];
+  modal('透析設定',`<p class="w note" style="margin:0">設定後以這裡為準；未設定時依「管路・支持治療」勾選的 HD／SLED／CVVH（或 ESRD）判斷。CRRT 的 Effluent 會依最新體重換算 mL/kg/h。</p>`+fields(F,{...D,mode:D.mode||(i.mode&&i.mode!=='ESRD'?i.mode:''),sched:SCH.includes(D.sched||i.sched||'')?(D.sched||i.sched||''):'',schedx:SCH.includes(D.sched||'')?'':(D.sched||'')}),f=>{const v=collect(F,f);if(!v)return false;v.sched=v.schedx||v.sched;delete v.schedx;mut(v.mode?'已更新透析設定':'已清除透析設定',()=>{p.dialysis=v.mode?v:{};for(const ch of p.dev)if(/^(hd|sled|cvvh|pd)/i.test(ch.t))ch.on=v.mode?((/cvvh/i.test(ch.t)&&/cvvh/i.test(v.mode))||(/sled/i.test(ch.t)&&v.mode==='SLED')||(/^hd/i.test(ch.t)&&v.mode==='HD')||(/^pd/i.test(ch.t)&&v.mode==='PD')):false})})},
+ flowAdd:()=>modal('新增每日紀錄欄位',`<p class="w note" style="margin:0">新增的欄位會出現在所有病人的每日紀錄表。可填正常範圍，超出時會標紅。</p><label class="w">欄位名稱<input name="l" placeholder="例：Lactate、Albumin、CVP、Vasopressor"></label><label>正常下限（可空白）<input name="lo" inputmode="decimal"></label><label>正常上限（可空白）<input name="hi" inputmode="decimal"></label>`,f=>{const l=f.elements.l.value.trim();if(!l){toast('請填欄位名稱',false);return false}mut(`已新增欄位「${l}」`,()=>{db.opts=db.opts||{};db.opts.flowx=db.opts.flowx||[];db.opts.flowx.push({k:'x'+Date.now().toString(36),l,lo:f.elements.lo.value.trim(),hi:f.elements.hi.value.trim()})})},'新增'),
+ flowDel:d=>{const x=((db.opts||{}).flowx||[]).find(y=>y.k===d.k);if(!x)return;modal('刪除欄位',`<p class="w">刪除「${esc(x.l)}」欄位？所有病人在這個欄位的資料也會一併刪除（可按「復原」救回）。</p>`,()=>mut(`已刪除欄位「${x.l}」`,()=>{db.opts.flowx=db.opts.flowx.filter(y=>y.k!==d.k);for(const p of db.patients)if(p.flow&&p.flow.v)delete p.flow.v[d.k]}),'刪除')},
+ goAl:()=>{ui.tab='base';render();setTimeout(()=>{const e=$('rxAl');if(e)e.scrollIntoView({behavior:'smooth',block:'start'})},30)},
+ sbSeg:d=>{ui.sbSeg=d.s;save();render()},
+ lgCopy:d=>{const p=P(),x=lgOf(p,d.lg).find(y=>y.date===d.d);if(!x)return;mut('已複製到今日',()=>{p[d.lg]=(p[d.lg]||[]).filter(y=>y.date!==TODAY);p[d.lg].push({date:TODAY,text:x.text})})},
+ lgDel:d=>{const p=P();mut('已刪除這筆',()=>{p[d.lg]=(p[d.lg]||[]).filter(y=>y.date!==d.d)})},
+ sbarCopy:d=>{const p=P(),x=logOf(p).find(y=>y.date===d.d);if(!x)return;mut('已複製到今日交班',()=>{p.sbarLog=p.sbarLog.filter(y=>y.date!==TODAY);p.sbarLog.push({date:TODAY,text:x.text});p.sbar=x.text})},
+ sbarDel:d=>{const p=P();mut('已刪除這筆交班',()=>{p.sbarLog=p.sbarLog.filter(y=>y.date!==d.d);const L=logOf(p);p.sbar=L.length?L[L.length-1].text:''})},
+ dxf:d=>{ui.dxf=ui.dxf===d.d&&ui.page==='list'?'':d.d;ui.page='list';ui.view='active';save();render();scrollTo(0,0)},
+ opts:()=>{const O=db.opts||{};modal('醫師選單設定',`<p class="w note" style="margin:0">一行一位。儲存時自動只留姓氏（例：R2王小明 → R2王○○），只存在這台裝置、不會出現在網頁程式裡。同姓可加註，例如「陳○○（心內）」。科別（胸腔科、心外科等）固定提供。</p><label class="w">主治醫師<textarea name="dr" style="min-height:140px">${esc((O.dr||[]).join('\n'))}</textarea></label><label class="w">住院醫師／NP（每月異動時在這裡更新）<textarea name="res" style="min-height:140px">${esc((O.res||[]).join('\n'))}</textarea></label>`,f=>{const L=k=>f.elements[k].value.split(/\n/).map(x=>x.trim()).filter(Boolean);mut('已更新醫師選單',()=>{db.opts=db.opts||{};db.opts.dr=[];db.opts.res=[];addOpts('dr',L('dr'));addOpts('res',L('res'))})})},
+ rx:()=>rxOpen(),
+ rxHome:()=>rxOpen('home'),
+ copyEx:()=>copy(JSON.stringify(db)),
+ wipe:()=>modal('清空全部病人',`<p class="w">會刪除這台裝置上的全部病人（包含示範病人與已轉出），從零開始輸入。醫師選單與自訂欄位會保留。按「復原」可以救回。</p>`,()=>mut('已清空，可以開始新增病人',()=>{db.patients=[];ui.sel=null;ui.page='dash'}),'清空'),
+ reset:()=>modal('重設示範資料',`<p class="w">會清除這台裝置上的全部資料，換回虛構示範資料。按「復原」可以救回。</p>`,()=>mut('已重設',()=>{db=seed();ui={sel:null,view:'active',tab:'base',q:'',page:'dash',theme:ui.theme,th2:1};$('q').value=''}),'重設')
+};
+document.addEventListener('click',e=>{const mo=document.querySelector('details.more[open]');if(mo&&(!mo.contains(e.target)||e.target.closest('.menu [data-act]')))mo.open=false;const b=e.target.closest('[data-act]');if(!b)return;const fn=H[b.dataset.act];if(fn){e.preventDefault();fn(b.dataset)}});
+document.addEventListener('submit',e=>{const f=e.target;if(f.id==='mf')return;e.preventDefault();const p=P();if(!p)return;
+ if(f.dataset.add){const k=f.dataset.add,s=S[k],v=collect(s.fields,f);if(!v)return;if(!s.fields.some(q=>q.t!=='date'&&q.t!=='sel'&&v[q.k])){toast('請先填寫內容',false);return}mut('已新增',()=>(p[k]=p[k]||[]).push(v))}
+ if(f.dataset.obj){const o=f.dataset.obj;mut('已儲存',()=>{for(const k in p[o]){const e=f.elements[k];if(e)p[o][k]=e.value.trim()}})}
+ if(f.hasAttribute('data-bw')){const v=f.elements.v.value.trim();if(num(v)==null){toast('請輸入數字',false);return}mut('已更新本週體重',()=>{p.flow.v.bw=p.flow.v.bw||{};p.flow.v.bw[TODAY]=v;p.bw=v;if(!p.flow.dates.includes(TODAY))p.flow.dates.push(TODAY)})}
+ if(f.hasAttribute('data-scr')){const v=f.elements.v.value.trim();if(num(v)==null){toast('請輸入數字',false);return}mut('已更新今日 SCR',()=>{p.flow.v.cr=p.flow.v.cr||{};p.flow.v.cr[TODAY]=v;if(!p.flow.dates.includes(TODAY))p.flow.dates.push(TODAY)})}
+});
+let tq;
+document.addEventListener('input',e=>{const t=e.target,p=P();
+ if(t.id==='q'){ui.q=t.value;if(ui.page!=='list'){ui.page='list';renderSide()}renderList();return}
+ if(!p)return;
+ if(t.id==='lgToday'){const k=t.dataset.lg;clearTimeout(tq);tq=setTimeout(()=>{const v=maskNames(t.value);p[k]=(p[k]||[]).filter(x=>x.date!==TODAY);if(v.trim())p[k].push({date:TODAY,text:v});save();const sd=$('lgSide');if(sd)sd.innerHTML=lgSide(p,ui.sbSeg);const st=$('lgSt');if(st){st.className='pill '+(v.trim()?'t':'m');st.textContent=v.trim()?'今日已更新':'今日尚未更新'}},500);return}
+ if(t.id==='sbarToday'){clearTimeout(tq);tq=setTimeout(()=>{const v=maskNames(t.value);p.sbarLog=(p.sbarLog||[]).filter(x=>x.date!==TODAY);if(v.trim())p.sbarLog.push({date:TODAY,text:v});const L=logOf(p);p.sbar=L.length?L[L.length-1].text:'';save();const pv=$('sbarPrev');if(pv)pv.innerHTML=sbarPrev(p);const st=$('sbSt');if(st){const ok=!!v.trim();st.textContent=ok?'今日已更新':'今日尚未更新';st.className='pill '+(ok?'t':'m')}renderSide()},500)}
+ if(t.dataset.cn){p[t.dataset.cn][+t.dataset.i].note=t.value;save()}
+ if(t.dataset.fk){const k=t.dataset.fk;p.flow.v[k]=p.flow.v[k]||{};if(t.value.trim())p.flow.v[k][t.dataset.d]=t.value.trim();else delete p.flow.v[k][t.dataset.d];t.classList.toggle('ab',abn(k,t.value));clearTimeout(tq);tq=setTimeout(()=>{save();renderSide();if(k==='hr'||k==='bp')drawVitals()},500)}
+});
+document.addEventListener('change',e=>{const t=e.target;if(t.id==='sbarToday'||t.id==='lgToday'){const m=maskNames(t.value);if(maskNames.n){const pos=t.selectionStart;t.value=m;try{t.setSelectionRange(pos,pos)}catch(_){}toast(`已把 ${maskNames.n} 個人名改為只留姓氏`,true)}}if((t.dataset.fk||t.dataset.cn)&&ui.page==='p'&&ui.tab==='base')renderP()});
+
+const TH=['auto','light','dark'],THL={auto:'自動',light:'淺色',dark:'深色'},rootTh=document.documentElement.dataset.theme;
+function applyTheme(){const t=ui.theme||'light';if(t==='auto'){if(rootTh)document.documentElement.dataset.theme=rootTh;else delete document.documentElement.dataset.theme}else document.documentElement.dataset.theme=t;$('themeBtn').textContent='外觀：'+THL[t]}
+function render(){applyTheme();bkInfo();if(ui.page==='p'&&!P())ui.page='dash';renderSide();({p:renderP,list:renderList,alerts:renderAlerts,abx:renderAbx,tdm:renderTdm}[ui.page]||renderDash)()}
+addEventListener('claude:export',e=>e.detail.setRows('#main',db.patients.filter(p=>p.status==='active').map(p=>{const c=calc(p);return {床位:p.bed,姓名:p.name,CrCl:f0(c.crcl),'CHA2DS2-VASc':chads(p,c).s,待處理建議:pend(p,alerts(p,c)).map(a=>a.t).join('；')}})));
+window.__modal=modal;window.__toast=toast;
+const h=window.claude?.hot;
+h?.snapshot(()=>({ui}));
+const start=d=>{if(d&&d.ui)Object.assign(ui,d.ui);$('q').value=ui.q||'';render()};
+h?.ready?h.ready(start):start(h?.data??{});
+try{if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost')&&!/claude\.ai|claudeusercontent|anthropic/.test(location.hostname))navigator.serviceWorker.register('sw.js').catch(()=>{});if(navigator.storage&&navigator.storage.persist)navigator.storage.persist().catch(()=>{})}catch(e){}
+}
+</script>
+<style>#lockv{position:fixed;inset:0;z-index:9999;background:var(--bg);place-items:center;padding:20px}#lockv:not([hidden]){display:grid}#lockv[hidden]{display:none}</style><div id="lockv" hidden>
+<form id="lockf" class="card" style="max-width:340px;width:100%;text-align:center" autocomplete="off">
+<div style="font-size:40px">🔒</div><h2 style="margin:6px 0 4px">CCU 查房手札</h2><p class="sub" style="margin:0 0 14px">請輸入 PIN 碼解鎖</p>
+<input id="lockpin" type="password" inputmode="numeric" autocomplete="off" aria-label="PIN 碼" style="font-size:24px;text-align:center;letter-spacing:.4em;width:100%">
+<p id="lockmsg" class="sub" style="color:var(--hi);min-height:1.4em;margin:8px 0"></p>
+<button class="btn pri" style="width:100%">解鎖</button>
+<button type="button" id="lockforgot" class="btn sm" style="margin-top:14px;border:0;background:none;color:var(--mute)">忘記 PIN 碼</button>
+</form></div>
+<script>
+(()=>{const LK='ccu-demo-v1-lock';const $=i=>document.getElementById(i);
+ const get=()=>{try{return JSON.parse(localStorage.getItem(LK))}catch(e){return null}};
+ const hash=async(pin,salt)=>{const b=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(salt+':'+pin));return [...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,'0')).join('')};
+ let last=Date.now(),locked=false;
+ const lock=()=>{const L=get();if(!L)return;locked=true;$('lockv').hidden=false;$('lockpin').value='';$('lockmsg').textContent='';setTimeout(()=>$('lockpin').focus(),50)};
+ const unlock=()=>{locked=false;$('lockv').hidden=true;last=Date.now()};
+ $('lockf').addEventListener('submit',async e=>{e.preventDefault();const L=get();if(!L){unlock();return}const h=await hash($('lockpin').value,L.salt);if(h===L.hash)unlock();else{$('lockmsg').textContent='PIN 碼不正確';$('lockpin').value='';$('lockpin').focus()}});
+ let fg=0;$('lockforgot').addEventListener('click',()=>{const b=$('lockforgot');if(!fg){fg=1;$('lockmsg').textContent='忘記 PIN 碼只能清除這台裝置的全部資料並解除鎖定，之後可用備份檔或 iPad 版的資料還原。';b.textContent='確定清除這台裝置的資料';b.style.color='var(--hi)';return}Object.keys(localStorage).filter(k=>k.startsWith('ccu-demo-v1')).forEach(k=>localStorage.removeItem(k));location.reload()});
+ ['pointerdown','keydown','touchstart','wheel'].forEach(ev=>addEventListener(ev,()=>{if(!locked)last=Date.now()},{passive:true,capture:true}));
+ setInterval(()=>{const L=get();if(L&&!locked&&Date.now()-last>L.min*60000)lock()},15000);
+ document.addEventListener('visibilitychange',()=>{const L=get();if(L&&!locked&&document.visibilityState==='visible'&&Date.now()-last>L.min*60000)lock()});
+ window.__lock={get,lock,hash,
+  setup:()=>{const L=get();const M=[1,3,5,10,15,30];
+   window.__modal('App 鎖定',`<p class="w">設定後，這台裝置打開 App 或閒置一段時間就需要輸入 PIN 碼。PIN 碼只存在這台裝置，不會同步到 iPad 或其他裝置。</p>
+   ${L?`<label>目前的 PIN 碼<input name="cur" type="password" inputmode="numeric" autocomplete="off"></label>`:''}
+   <label>${L?'新的 PIN 碼（留空＝不更改）':'PIN 碼（4–8 位數字）'}<input name="p1" type="password" inputmode="numeric" autocomplete="off"></label>
+   <label>再輸入一次<input name="p2" type="password" inputmode="numeric" autocomplete="off"></label>
+   <label>閒置多久自動上鎖<select name="min">${M.map(m=>`<option value="${m}" ${(L?L.min:5)===m?'selected':''}>${m} 分鐘</option>`).join('')}</select></label>
+   ${L?'<label class="w" style="flex-direction:row;gap:8px;align-items:center"><input type="checkbox" name="off" style="width:auto;min-height:0"> 關閉 App 鎖定</label>':''}
+   <p class="note">鎖定畫面可防止旁人隨手打開，但資料本身沒有加密。忘記 PIN 碼時只能清除這台裝置的資料，請保留備份檔。</p>`,async f=>{const E=f.elements;
+    if(L){if(await hash(E.cur.value,L.salt)!==L.hash){window.__toast('目前的 PIN 碼不正確',false);return false}
+     if(E.off&&E.off.checked){localStorage.removeItem(LK);window.__toast('已關閉 App 鎖定',true);return}}
+    const p1=E.p1.value.trim(),p2=E.p2.value.trim();
+    if(!L||p1){if(!/^\d{4,8}$/.test(p1)){window.__toast('PIN 碼請輸入 4–8 位數字',false);return false}if(p1!==p2){window.__toast('兩次輸入的 PIN 碼不一樣',false);return false}}
+    const salt=L&&!p1?L.salt:crypto.getRandomValues(new Uint32Array(2)).join('-');const h=L&&!p1?L.hash:await hash(p1,salt);
+    localStorage.setItem(LK,JSON.stringify({salt,hash:h,min:+E.min.value}));window.__toast(L?'已更新 App 鎖定':'已開啟 App 鎖定，閒置 '+E.min.value+' 分鐘會自動上鎖',true)},L?'更新':'開啟鎖定')}};
+ if(get())lock();
+})();
+</script>
+</body>
+</html>
