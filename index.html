@@ -645,7 +645,7 @@ function alerts(p,c){
   if(k==='ca')t+=v<lo?'，建議以 albumin 校正或測 ionized Ca 再評估':'，檢視含鈣製劑、維生素 D';
   if(k==='p')t+=v<lo?'，評估補磷（refeeding？）':d?'，評估磷結合劑':'，評估磷結合劑與腎功能';
   add(v<clo||v>chi?'high':'mid','電解質',t+'。')}
- const crS=series(p,'cr').filter(r=>days(r.d)<=7);if(!d&&crS.length>1){const mn=Math.min(...crS.map(r=>r.v)),mx=Math.max(...crS.map(r=>r.v));if(mx>=1.5*mn||mx-mn>=.3)add('mid','AKI',`近 7 天 SCR ${mn} → ${mx}，符合 KDIGO AKI：檢視腎毒性藥物，並依新腎功能調整劑量。`)}
+ const crS=series(p,'cr').filter(r=>days(r.d)<=7);if(!d&&crS.length>1){const mn=Math.min(...crS.map(r=>r.v)),mx=Math.max(...crS.map(r=>r.v));if(mx>=1.5*mn||mx-mn>=.3)add('info','AKI',`近 7 天 SCR ${mn} → ${mx}，符合 KDIGO AKI：記得審視用藥劑量，依新的腎功能調整（腎毒性藥物可之後再評估）。`)}
  /* 5 Hb、PLT */
  const hb=series(p,'hb');if(hb.length){const l=hb[hb.length-1],rec=hb.filter(r=>days(r.d)-days(l.d)<=2),mx=Math.max(...rec.map(r=>r.v));
   if(l.v<7)add('high','血液',`Hb ${l.v}（${md(l.d)}）<7：評估輸血與出血來源，檢視抗血栓藥物。`);else if(mx-l.v>=2)add('mid','血液',`Hb 2 天內 ${mx} → ${l.v}（降 ${f0(mx-l.v,1)}）：評估出血，檢視抗血栓藥物。`);else if(l.v<11.1)add('info','血液',`Hb ${l.v}（${md(l.d)}）低於正常（11.1–17）。`)}
@@ -677,11 +677,17 @@ function alerts(p,c){
  const ascvd=onDx(p,/stemi|\bmi\b|cad|stroke|tia|paod|pad|cabg|acs|unstable angina|\bua\b/i),acs=onDx(p,/stemi|acs|unstable angina|\bua\b/i),dm=onDx(p,/^dm|糖尿病/i);
  let ldl=last(p,'ldl');if(!ldl){const ch=p.dx.find(x=>/高血脂|ldl/i.test(x.t)&&num(x.note)!=null)||p.dx.find(x=>/高血脂|ldl/i.test(x.t)&&/\d/.test(x.t+x.note));const v=ch&&num(String(ch.note||ch.t).replace(/[^\d.]+/,''));if(v!=null)ldl={v,d:''}}
  const goal=acs?55:ascvd?70:dm?100:null;
- if(!stm){if(ascvd)add('mid','Statin',`有 ASCVD（${p.dx.filter(x=>x.on&&/stemi|cad|stroke|tia|paod|cabg/i.test(x.t)).map(x=>x.t).join('、')}），未使用 statin：建議起始高強度 statin（atorvastatin 40–80 mg 或 rosuvastatin 20–40 mg），除非有禁忌。`);else if(dm&&c.y>=40&&c.y<=75)add('mid','Statin','DM 且 40–75 歲，未使用 statin：評估起始中至高強度 statin。');else if(ldl&&ldl.v>=190)add('mid','Statin',`LDL ${ldl.v} ≥190，未使用 statin：建議起始高強度 statin。`)}
+ const L150=ldl&&ldl.v>150,lv=ldl?`LDL ${ldl.v}${ldl.d?'（'+md(ldl.d)+'）':''}`:'';
+ /* 依 LDL 分級：>150 需高強度（注意）；100–150 依情況評估（參考）；其餘僅提示 */
+ if(!stm){if(ascvd||(ldl&&ldl.v>=190)||(dm&&c.y>=40&&c.y<=75)){const why=ascvd?`有 ASCVD（${p.dx.filter(x=>x.on&&/stemi|cad|stroke|tia|paod|cabg|angina/i.test(x.t)).map(x=>x.t).join('、')||'CAD'}）`:dm?'DM 且 40–75 歲':'';
+   if(L150)add('mid','Statin',`${why}${why?'，':''}${lv} >150，未使用 statin：建議起始高強度 statin（atorvastatin 40–80 mg 或 rosuvastatin 20–40 mg），除非有禁忌。`);
+   else add('info','Statin',`${why}，未使用 statin${lv?'，'+lv:''}：${ldl&&ldl.v>=100?'LDL 100–150，依情況評估起始 statin 強度。':'評估是否起始 statin。'}`)}}
  else{const nm=low(stm.name),thr=ST.find(([w])=>nm.includes(w))[1];const nums=String(stm.dose).match(/\d+(\.\d+)?/g)||[];const dose=nums.length?Math.max(...nums.map(Number)):null;
-  if(ascvd&&thr<99&&dose!=null&&dose<thr&&!/#|tab|顆|粒/i.test(stm.dose))add('mid','Statin',`${stm.name} ${stm.dose}：有 ASCVD，非高強度 statin，評估增量至 ${/rosu|crestor|rosuzet/.test(nm)?'rosuvastatin 20–40 mg':'atorvastatin 40–80 mg'}（考量肝腎功能與耐受性）。`);
-  else if(ascvd&&thr===99)add('mid','Statin',`${stm.name}：有 ASCVD，屬中低強度 statin，評估改高強度。`);
-  if(goal&&ldl&&ldl.v>=goal)add('mid','Statin',`LDL ${ldl.v}${ldl.d?'（'+md(ldl.d)+'）':''} 未達目標（${acs?'ACS':ascvd?'CAD／ASCVD':'DM'} <${goal} mg/dL）：評估 statin 增量${/eze|atozet|vytorin|rosuzet/.test(nm)?'或加 PCSK9 抑制劑':'或加 ezetimibe'}。`)}
+  const notHi=(thr<99&&dose!=null&&dose<thr&&!/#|tab|顆|粒/i.test(stm.dose))||thr===99;
+  const up=/rosu|crestor|rosuzet/.test(nm)?'rosuvastatin 20–40 mg':'atorvastatin 40–80 mg';
+  if(notHi&&L150)add('mid','Statin',`${stm.name} ${stm.dose||''}：${lv} >150，非高強度 statin，建議改高強度（${up}，考量肝腎功能與耐受性）。`);
+  else if(notHi&&ascvd)add('info','Statin',`${stm.name} ${stm.dose||''}：有 ASCVD，非高強度 statin${lv?'，'+lv:''}${ldl&&ldl.v>=100?'（100–150 依情況評估增量）':''}。`);
+  if(goal&&ldl&&ldl.v>=goal&&!(notHi&&L150))add('info','Statin',`${lv} 未達目標（${acs?'ACS':ascvd?'CAD／ASCVD':'DM'} <${goal} mg/dL）：可評估 statin 增量${/eze|atozet|vytorin|rosuzet/.test(nm)?'或加 PCSK9 抑制劑':'或加 ezetimibe'}。`)}
  if(ascvd&&!ldl)add('info','Statin','有 ASCVD，尚無 LDL 數值，建議檢驗血脂。');
  if(stm){const alt=last(p,'alt'),ast=last(p,'ast');const hi=[alt,ast].filter(Boolean).sort((a,b)=>b.v-a.v)[0];if(hi&&days(hi.d)<=7){const lb=hi===alt?'ALT':'AST';if(hi.v>120)add('high','Statin',`${lb} ${hi.v}（${md(hi.d)}）>3×ULN，使用 ${stm.name}：建議暫停或減量，追蹤肝功能並排除其他原因（休克肝、藥物）。`);else if(hi.v>40)add('info','Statin',`${lb} ${hi.v}（${md(hi.d)}）輕度上升，使用 ${stm.name}：持續追蹤（<3×ULN 通常可續用）。`)}}
  /* 體重每週更新 */
@@ -757,7 +763,7 @@ function kfHit(k,o,due){return k==='all'?true:k==='need'||k==='pend'?o.x.length>
 const IG=[['renal','⚖️','腎功能劑量',/腎功能劑量/],['ddi','💊','交互作用',/交互作用/],['tdm','📈','TDM',/TDM/],['lab','🔬','檢驗異常',/電解質|AKI|血液|^腎功能$|肝/],['anti','🩸','抗凝／INR',/DOAC|AF 抗凝|INR/],['abx','🦠','抗生素療程／培養',/抗生素|培養/],['cv','❤️','HFrEF／Statin',/HFrEF|Statin/],['bw','📏','體重',/體重/],['nhi','💳','健保',/健保/],['home','🏠','HomeMed',/HomeMed/]];
 const igOf=g=>IG.find(x=>x[3].test(g))||['oth','📝','其他',/./];
 function fever(p){const L=last(p,'t');return L&&L.v>=38&&days(L.d)!=null&&days(L.d)<=1?L:null}
-function bedIcons(o,due){const ks=[...new Set(o.x.map(a=>igOf(a.g)[0]))];const out=IG.filter(x=>ks.includes(x[0])).map(x=>`<i title="${x[2]}">${x[1]}</i>`);if(ks.includes('oth'))out.push('<i title="其他">📝</i>');const f=fever(o.p);if(f)out.push(`<i title="體溫 ${esc(f.v)}">🌡️</i>`);if(due.some(d=>d.p.id===o.p.id))out.unshift('<i title="今日追蹤">📌</i>');return out.length?`<span class="bic">${out.join('')}</span>`:''}
+function bedIcons(o,due){const ks=[...new Set(o.x.map(a=>igOf(a.g)[0]))];if(o.al.some(a=>a.g==='AKI')&&!ks.includes('lab'))ks.push('lab');const out=IG.filter(x=>ks.includes(x[0])).map(x=>`<i title="${x[2]}">${x[1]}</i>`);if(ks.includes('oth'))out.push('<i title="其他">📝</i>');const f=fever(o.p);if(f)out.push(`<i title="體溫 ${esc(f.v)}">🌡️</i>`);if(due.some(d=>d.p.id===o.p.id))out.unshift('<i title="今日追蹤">📌</i>');return out.length?`<span class="bic">${out.join('')}</span>`:''}
 function renderDash(){
  const act=db.patients.filter(p=>p.status==='active').map(p=>{const c=calc(p),al=alerts(p,c);return {p,c,al,lv:level(p,al),x:pend(p,al)}});
  const byBed=Object.fromEntries(act.map(o=>[o.p.bed,o]));
