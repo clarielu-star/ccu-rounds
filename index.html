@@ -53,8 +53,8 @@ header{background:var(--navy);color:#fff;padding:16px clamp(16px,3vw,36px);displ
   </div>
   <div class="hact">
     <button class="btn" data-act="theme" id="themeBtn" aria-label="切換淺色／深色">外觀：自動</button>
-    <span class="wide"><button class="btn pri qx" data-act="dlBk">傳到 iPad</button><button class="btn" data-act="arcExp">匯出轉出病人</button><button class="btn" data-act="opts">醫師選單</button><button class="btn" data-act="imp">匯入 Excel</button><button class="btn" data-act="handAll">複製全病房摘要</button><button class="btn" data-act="io">備份／還原</button><button class="btn" data-act="wipe">清空病人</button><button class="btn" data-act="reset">重設示範</button></span>
-    <details class="more"><summary class="btn">更多 ▾</summary><div class="menu"><button class="btn qx" data-act="dlBk">傳到 iPad</button><button class="btn" data-act="arcExp">匯出轉出病人</button><button class="btn" data-act="opts">醫師選單設定</button><button class="btn" data-act="imp">匯入 Excel</button><button class="btn" data-act="handAll">複製全病房摘要</button><button class="btn" data-act="io">備份／還原</button><button class="btn" data-act="wipe">清空病人</button><button class="btn" data-act="reset">重設示範</button></div></details>
+    <span class="wide"><button class="btn pri qx" data-act="dlBk">傳到 iPad</button><button class="btn" data-act="arcExp">匯出轉出病人</button><button class="btn" data-act="lockSet">🔒 App 鎖定</button><button class="btn" data-act="opts">醫師選單</button><button class="btn" data-act="imp">匯入 Excel</button><button class="btn" data-act="handAll">複製全病房摘要</button><button class="btn" data-act="io">備份／還原</button><button class="btn" data-act="wipe">清空病人</button><button class="btn" data-act="reset">重設示範</button></span>
+    <details class="more"><summary class="btn">更多 ▾</summary><div class="menu"><button class="btn qx" data-act="dlBk">傳到 iPad</button><button class="btn" data-act="arcExp">匯出轉出病人</button><button class="btn" data-act="lockSet">🔒 App 鎖定</button><button class="btn" data-act="opts">醫師選單設定</button><button class="btn" data-act="imp">匯入 Excel</button><button class="btn" data-act="handAll">複製全病房摘要</button><button class="btn" data-act="io">備份／還原</button><button class="btn" data-act="wipe">清空病人</button><button class="btn" data-act="reset">重設示範</button></div></details>
   </div>
 </header>
 <div class="banner"><b id="sv"></b><b id="bk"></b> 資料只存在這台裝置的瀏覽器，不會上傳或跨裝置同步。姓名自動只留姓氏、病歷號只留末 4 碼；SBAR 與紀錄等自由文字請避免寫入可識別資訊。內建資料皆為虛構示範。</div>
@@ -934,7 +934,7 @@ function summary(p){const c=calc(p),al=alerts(p,c),cs=chads(p,c);const L=[];
 let onSave=null;
 function modal(title,html,fn,ok='儲存'){$('mf').innerHTML=`<h3>${title}</h3><div class="fg">${html}<div class="fbar"><button type="button" class="btn" data-act="close">取消</button>${fn?`<button class="btn pri">${ok}</button>`:''}</div></div>`;onSave=fn;$('ov').hidden=false;const f=$('mf').querySelector('input,textarea,select');f&&f.focus()}
 const close=()=>{$('ov').hidden=true;onSave=null};
-$('mf').addEventListener('submit',e=>{e.preventDefault();if(onSave&&onSave($('mf'))!==false)close()});
+$('mf').addEventListener('submit',e=>{e.preventDefault();if(!onSave)return;const r=onSave($('mf'));if(r&&typeof r.then==='function')r.then(v=>{if(v!==false&&!$('ov').hidden&&onSave)close()});else if(r!==false)close()});
 $('ov').addEventListener('click',e=>{if(e.target===$('ov'))close()});
 addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('ov').hidden)close()});
 async function copy(t){try{await navigator.clipboard.writeText(t);toast('已複製到剪貼簿',false)}catch(e){modal('請手動複製',`<label class="w">內容<textarea readonly style="min-height:280px">${esc(t)}</textarea></label>`,null)}}
@@ -1229,6 +1229,8 @@ const H={
  newP:()=>{const free=BEDS.find(b=>!db.patients.some(p=>p.status==='active'&&p.bed===b))||'';modal('新增病人',fields(pf(null),{bed:free,sex:'男',doa:TODAY}),f=>{const v=pfCollect(null,f);if(!v)return false;if(!v.bed){toast('請填床位',false);return false}const p=maskP(Object.assign(blank(),v));mut('已新增病人',()=>{db.patients.push(p);ui.sel=p.id;ui.page='p';ui.view='active';ui.tab='base'});const m=prevMatch(p,db.patients);if(m.length)setTimeout(()=>prevAsk(p,m),300)})},
  arch:()=>{const p=P();modal('轉出',`<p class="w">把 ${esc(p.bed)} ${esc(p.name)} 轉出？資料保留在「已轉出」，可以恢復。</p><label>轉出日<input type="text" name="d" value="${TODAY}" placeholder="例：12/22、1222 或 2026-12-22"></label>`,f=>mut('已轉出',()=>{p.status='archived';p.discharge=normDate(f.elements.d.value)||TODAY;ui.page='dash'}),'轉出')},
  arcExp:()=>arcModal(),
+ lockSet:()=>window.__lock&&window.__lock.setup(),
+ lockNow:()=>window.__lock&&window.__lock.lock(),
  arcLater:()=>{ui.arcSnooze=TODAY;save();render()},
  prevApp:()=>{const p=P(),m=prevMatch(p,db.patients).filter(q=>!(p.prev||[]).some(x=>x.id===q.id));if(m.length)prevAsk(p,m)},
  unarch:()=>{const p=P();mut('已恢復在床',()=>{p.status='active';p.discharge='';ui.view='active'})},
@@ -1279,12 +1281,51 @@ const TH=['auto','light','dark'],THL={auto:'自動',light:'淺色',dark:'深色'
 function applyTheme(){const t=ui.theme||'light';if(t==='auto'){if(rootTh)document.documentElement.dataset.theme=rootTh;else delete document.documentElement.dataset.theme}else document.documentElement.dataset.theme=t;$('themeBtn').textContent='外觀：'+THL[t]}
 function render(){applyTheme();bkInfo();if(ui.page==='p'&&!P())ui.page='dash';renderSide();({p:renderP,list:renderList,alerts:renderAlerts,abx:renderAbx,tdm:renderTdm}[ui.page]||renderDash)()}
 addEventListener('claude:export',e=>e.detail.setRows('#main',db.patients.filter(p=>p.status==='active').map(p=>{const c=calc(p);return {床位:p.bed,姓名:p.name,CrCl:f0(c.crcl),'CHA2DS2-VASc':chads(p,c).s,待處理建議:pend(p,alerts(p,c)).map(a=>a.t).join('；')}})));
+window.__modal=modal;window.__toast=toast;
 const h=window.claude?.hot;
 h?.snapshot(()=>({ui}));
 const start=d=>{if(d&&d.ui)Object.assign(ui,d.ui);$('q').value=ui.q||'';render()};
 h?.ready?h.ready(start):start(h?.data??{});
 try{if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost')&&!/claude\.ai|claudeusercontent|anthropic/.test(location.hostname))navigator.serviceWorker.register('sw.js').catch(()=>{});if(navigator.storage&&navigator.storage.persist)navigator.storage.persist().catch(()=>{})}catch(e){}
 }
+</script>
+<style>#lockv{position:fixed;inset:0;z-index:9999;background:var(--bg);place-items:center;padding:20px}#lockv:not([hidden]){display:grid}#lockv[hidden]{display:none}</style><div id="lockv" hidden>
+<form id="lockf" class="card" style="max-width:340px;width:100%;text-align:center" autocomplete="off">
+<div style="font-size:40px">🔒</div><h2 style="margin:6px 0 4px">CCU 查房手札</h2><p class="sub" style="margin:0 0 14px">請輸入 PIN 碼解鎖</p>
+<input id="lockpin" type="password" inputmode="numeric" autocomplete="off" aria-label="PIN 碼" style="font-size:24px;text-align:center;letter-spacing:.4em;width:100%">
+<p id="lockmsg" class="sub" style="color:var(--hi);min-height:1.4em;margin:8px 0"></p>
+<button class="btn pri" style="width:100%">解鎖</button>
+<button type="button" id="lockforgot" class="btn sm" style="margin-top:14px;border:0;background:none;color:var(--mute)">忘記 PIN 碼</button>
+</form></div>
+<script>
+(()=>{const LK='ccu-rounds-v2-lock';const $=i=>document.getElementById(i);
+ const get=()=>{try{return JSON.parse(localStorage.getItem(LK))}catch(e){return null}};
+ const hash=async(pin,salt)=>{const b=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(salt+':'+pin));return [...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,'0')).join('')};
+ let last=Date.now(),locked=false;
+ const lock=()=>{const L=get();if(!L)return;locked=true;$('lockv').hidden=false;$('lockpin').value='';$('lockmsg').textContent='';setTimeout(()=>$('lockpin').focus(),50)};
+ const unlock=()=>{locked=false;$('lockv').hidden=true;last=Date.now()};
+ $('lockf').addEventListener('submit',async e=>{e.preventDefault();const L=get();if(!L){unlock();return}const h=await hash($('lockpin').value,L.salt);if(h===L.hash)unlock();else{$('lockmsg').textContent='PIN 碼不正確';$('lockpin').value='';$('lockpin').focus()}});
+ let fg=0;$('lockforgot').addEventListener('click',()=>{const b=$('lockforgot');if(!fg){fg=1;$('lockmsg').textContent='忘記 PIN 碼只能清除這台裝置的全部資料並解除鎖定，之後可用備份檔或 iPad 版的資料還原。';b.textContent='確定清除這台裝置的資料';b.style.color='var(--hi)';return}Object.keys(localStorage).filter(k=>k.startsWith('ccu-rounds-v2')).forEach(k=>localStorage.removeItem(k));location.reload()});
+ ['pointerdown','keydown','touchstart','wheel'].forEach(ev=>addEventListener(ev,()=>{if(!locked)last=Date.now()},{passive:true,capture:true}));
+ setInterval(()=>{const L=get();if(L&&!locked&&Date.now()-last>L.min*60000)lock()},15000);
+ document.addEventListener('visibilitychange',()=>{const L=get();if(L&&!locked&&document.visibilityState==='visible'&&Date.now()-last>L.min*60000)lock()});
+ window.__lock={get,lock,hash,
+  setup:()=>{const L=get();const M=[1,3,5,10,15,30];
+   window.__modal('App 鎖定',`<p class="w">設定後，這台裝置打開 App 或閒置一段時間就需要輸入 PIN 碼。PIN 碼只存在這台裝置，不會同步到 iPad 或其他裝置。</p>
+   ${L?`<label>目前的 PIN 碼<input name="cur" type="password" inputmode="numeric" autocomplete="off"></label>`:''}
+   <label>${L?'新的 PIN 碼（留空＝不更改）':'PIN 碼（4–8 位數字）'}<input name="p1" type="password" inputmode="numeric" autocomplete="off"></label>
+   <label>再輸入一次<input name="p2" type="password" inputmode="numeric" autocomplete="off"></label>
+   <label>閒置多久自動上鎖<select name="min">${M.map(m=>`<option value="${m}" ${(L?L.min:5)===m?'selected':''}>${m} 分鐘</option>`).join('')}</select></label>
+   ${L?'<label class="w" style="flex-direction:row;gap:8px;align-items:center"><input type="checkbox" name="off" style="width:auto;min-height:0"> 關閉 App 鎖定</label>':''}
+   <p class="note">鎖定畫面可防止旁人隨手打開，但資料本身沒有加密。忘記 PIN 碼時只能清除這台裝置的資料，請保留備份檔。</p>`,async f=>{const E=f.elements;
+    if(L){if(await hash(E.cur.value,L.salt)!==L.hash){window.__toast('目前的 PIN 碼不正確',false);return false}
+     if(E.off&&E.off.checked){localStorage.removeItem(LK);window.__toast('已關閉 App 鎖定',true);return}}
+    const p1=E.p1.value.trim(),p2=E.p2.value.trim();
+    if(!L||p1){if(!/^\d{4,8}$/.test(p1)){window.__toast('PIN 碼請輸入 4–8 位數字',false);return false}if(p1!==p2){window.__toast('兩次輸入的 PIN 碼不一樣',false);return false}}
+    const salt=L&&!p1?L.salt:crypto.getRandomValues(new Uint32Array(2)).join('-');const h=L&&!p1?L.hash:await hash(p1,salt);
+    localStorage.setItem(LK,JSON.stringify({salt,hash:h,min:+E.min.value}));window.__toast(L?'已更新 App 鎖定':'已開啟 App 鎖定，閒置 '+E.min.value+' 分鐘會自動上鎖',true)},L?'更新':'開啟鎖定')}};
+ if(get())lock();
+})();
 </script>
 </body>
 </html>
