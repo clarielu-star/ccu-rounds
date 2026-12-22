@@ -214,6 +214,22 @@ table.flow td{padding:3px}
 table.flow input{width:100%;min-width:70px;min-height:38px;border:1px solid transparent;border-radius:6px;background:var(--bg);padding:0 8px;font-size:15px;text-align:center}
 table.flow input:focus{border-color:var(--teal)}
 table.flow input.ab{color:var(--hi);font-weight:700;background:var(--hibg)}
+.pinfo{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:8px;margin:10px 0 4px;width:100%}
+.pt{border-radius:12px;padding:8px 12px;border-left:5px solid var(--line);background:var(--chip)}
+.pt.w2{grid-column:span 2}
+.ptl{font-size:12px;font-weight:700;letter-spacing:.04em;opacity:.85}
+.ptv{font-size:17px;font-weight:700;color:var(--ink);line-height:1.35;margin-top:1px}
+.pts{font-size:13px;color:var(--ink);opacity:.75;margin-top:2px}
+.pt-n{border-color:var(--mute)}.pt-n .ptl{color:var(--mute)}
+.pt-t{background:var(--tealbg);border-color:var(--teal)}.pt-t .ptl{color:var(--teal)}
+.pt-p{background:var(--tealbg);border-color:var(--navy)}.pt-p .ptl{color:var(--navy)}
+.pt-i{background:var(--infbg);border-color:var(--inf)}.pt-i .ptl{color:var(--inf)}
+.pt-m{background:var(--midbg);border-color:var(--mid)}.pt-m .ptl{color:var(--mid)}
+.pt-hi{background:var(--hibg);border-color:var(--hi)}.pt-hi .ptl,.pt-hi .ptv{color:var(--hi)}
+.pt-ok{background:light-dark(#e3f4ea,#1c3326);border-color:light-dark(#2e7d4f,#7fd1a0)}.pt-ok .ptl{color:light-dark(#2e7d4f,#7fd1a0)}
+.dv{display:inline-block;background:var(--card);border:1px solid var(--line);border-radius:999px;padding:1px 10px;margin:2px 4px 2px 0;font-size:15px}.dv small{color:var(--mute);font-weight:500}
+.phead>div:first-child{flex:1 1 100%}
+@media (max-width:560px){.pt.w2{grid-column:span 1}}
 pre.ho mark{background:var(--midbg);color:var(--mid);font-weight:700;border-radius:4px;padding:0 2px}
 .flow input.ab.lo{color:var(--inf);background:var(--infbg)}
 table.flow th button{border:0;background:none;color:var(--mute);min-width:28px;min-height:28px}
@@ -796,7 +812,7 @@ const TABS=[['base','基本資料 · 腎功能'],['sbar','交班紀錄'],['notes
 function renderP(){
  const p=P();if(!p){ui.page='dash';return renderDash()}
  const c=calc(p),al=alerts(p,c),x=pend(p,al);
- $('main').innerHTML=`<div class="phead"><div><div class="eyebrow">${esc(p.bed)} · ${esc(p.chart||'—')}</div><h2>${esc(p.name||'（未命名）')}</h2>${(()=>{const h=x.filter(a=>a.l==='high').length,m=x.length-h;return x.length?`<button class="btn sm" data-act="goAl" style="margin:2px 0 6px">${h?`<span class="pill h">優先 ${h}</span> `:''}${m?`<span class="pill m">注意 ${m}</span> `:''}藥事建議待處理 ›</button>`:'<div style="margin:2px 0 6px"><span class="pill t">✓ 藥事提醒皆已處理</span></div>'})()}<div class="sub">${esc(p.sex)} · ${c.a?`${c.a.y}y${c.a.m}m${c.a.d}d`:'—'} · DOA ${esc(p.doa||'—')}（Day ${days(p.doa)??'—'}）${p.ccuIn?` · 入 CCU ${esc(p.ccuIn)}（CCU Day ${days(p.ccuIn)??'—'}）`:''}${p.discharge?' · 轉出 '+esc(p.discharge):''}<br>過敏：${esc(p.allergy||'未填')}${(()=>{const t=Object.keys(SLK).map(k=>{const L=last(p,k);return L?SLK[k]+' '+L.v:''}).filter(Boolean);return t.length?' · '+esc(t.join('、')):''})()}${p.dr?' · 主治 '+esc(p.dr):''}${p.resident?' · '+esc(p.resident):''}</div></div>
+ $('main').innerHTML=`<div class="phead"><div><div class="eyebrow">${esc(p.bed)} · ${esc(p.chart||'—')}</div><h2>${esc(p.name||'（未命名）')}</h2>${(()=>{const h=x.filter(a=>a.l==='high').length,m=x.length-h;return x.length?`<button class="btn sm" data-act="goAl" style="margin:2px 0 6px">${h?`<span class="pill h">優先 ${h}</span> `:''}${m?`<span class="pill m">注意 ${m}</span> `:''}藥事建議待處理 ›</button>`:'<div style="margin:2px 0 6px"><span class="pill t">✓ 藥事提醒皆已處理</span></div>'})()}</div></div>${pinfo(p,c)}
  <div class="pact"><button class="btn" data-act="editP">編輯資料</button><button class="btn" data-act="seen" data-id="${esc(p.id)}">${p.seen===TODAY?'✓ 今日已查房':'標記已查房'}</button>${p.status==='active'?'<button class="btn warn" data-act="arch">轉出</button>':'<button class="btn" data-act="unarch">恢復在床</button>'}</div></div>
  <div class="tabs" role="tablist">${TABS.map(([k,l])=>`<button role="tab" data-act="tab" data-t="${k}" aria-selected="${ui.tab===k}">${l}${k==='base'&&x.some(a=>a.l==='high')?'<span class="dot"></span>':''}</button>`).join('')}</div>
  <div id="tc">${(V[ui.tab]||V.base)(p,c,al)}</div>`;
@@ -809,6 +825,20 @@ function lgSide(p,sg){const k=LGK[sg][0],L=lgOf(p,k),td=L.find(x=>x.date===TODAY
 function lgView(p,sg){const [k,nm]=LGK[sg],L=lgOf(p,k),td=L.find(x=>x.date===TODAY),prev=L.filter(x=>x.date!==TODAY).reverse();
  return `<div class="grid"><div class="card"><div class="ch"><h3>今日${nm} · ${md(TODAY)}</h3><span id="lgSt" class="pill ${td?'t':'m'}">${td?'今日已更新':'今日尚未更新'}</span></div><textarea class="big" id="lgToday" data-lg="${k}" aria-label="今日${nm}" style="min-height:320px" placeholder="${sg==='ns'?'貼上今天的護理交班紀錄':'貼上今天的非藥囑醫囑或說明，例如：NPO、activity、抗生素跳停不續、預計檢查'}">${esc(td?td.text:'')}</textarea><p class="note">自動儲存，每天一筆。貼上前請刪除病人與醫護人員全名。</p></div><div class="card" id="lgSide">${lgSide(p,sg)}</div></div>
  <div class="card"><div class="ch"><h3>歷史${nm}</h3><span class="pill">${prev.length} 筆</span></div>${prev.length?prev.map(x=>`<details class="hist"><summary><b>${x.date?esc(md(x.date)):'—'}</b> <span class="sub">${esc(String(x.text).slice(0,40))}</span></summary><pre class="ho">${sg==='ns'?hlNs(x.text):esc(x.text)}</pre><div class="fbar"><button class="btn sm" data-act="lgCopy" data-lg="${k}" data-d="${esc(x.date)}">複製到今日再修改</button><button class="btn sm warn" data-act="lgDel" data-lg="${k}" data-d="${esc(x.date)}">刪除這筆</button></div></details>`).join(''):'<p class="sub">尚無歷史紀錄。</p>'}</div>`}
+function pinfo(p,c){const T=(cls,l,v,sub,wide)=>`<div class="pt ${cls}${wide?' w2':''}"><div class="ptl">${l}</div><div class="ptv">${v}</div>${sub?`<div class="pts">${sub}</div>`:''}</div>`;
+ const lbw=last(p,'bw'),bwd=lbw&&lbw.d?days(lbw.d):null,di=dialInfo(p);
+ const alg=String(p.allergy||'').trim(),algC=!alg?'pt-n':/^(無|none|nkda|nka|no\b|無已知|否)/i.test(alg)||/無已知/.test(alg)?'pt-ok':'pt-hi';
+ const dev=p.dev.filter(x=>x.on);const labs=Object.keys(SLK).map(k=>{const L=last(p,k);return L?`${SLK[k]} <b>${esc(L.v)}</b>`:''}).filter(Boolean);
+ return `<div class="pinfo">
+ ${T('pt-n','病人',`${esc(p.sex||'—')} · ${c.y!=null?c.y+' 歲':'—'}`,`${c.ht?'Ht '+esc(c.ht)+' cm':'身高未填'}${c.bmi?' · BMI '+c.bmi.toFixed(1):''}`)}
+ ${T('pt-t','住院天數',`Day ${days(p.doa)??'—'}${p.ccuIn?` · CCU Day ${days(p.ccuIn)??'—'}`:''}`,`DOA ${esc(md(p.doa)||'—')}${p.ccuIn?' · 入 CCU '+esc(md(p.ccuIn)):''}${p.discharge?' · 轉出 '+esc(md(p.discharge)):''}`)}
+ ${T(bwd!=null&&bwd>7?'pt-m':'pt-i','最新體重',c.bw?`${+c.bw.toFixed(1)} kg`:'未填',lbw&&lbw.d?`${esc(md(lbw.d))} 量測${bwd>7?`，已 ${bwd} 天未更新`:''}${c.ibw?' · IBW '+c.ibw.toFixed(0):''}`:(c.bw?'基本資料'+(c.ibw?' · IBW '+c.ibw.toFixed(0):''):'請在每日紀錄填 BW'))}
+ ${di?T('pt-hi','透析',`${esc(di.mode)}${di.sched?' '+esc(di.sched):''}`,esc(di.src)):T(c.crcl!=null&&c.crcl<30?'pt-hi':c.crcl!=null&&c.crcl<60?'pt-m':'pt-ok','腎功能',c.crcl!=null?`CrCl ${f0(c.crcl)}`:'—',c.scr?`SCR ${esc(c.scr)}（${esc(md(c.crDate))}）`:'尚無 SCR')}
+ ${T(algC,'過敏',alg?esc(alg):'未填','')}
+ ${labs.length?T('pt-n','不定期檢驗',labs.join(' · '),''):''}
+ ${T('pt-p','管路',dev.length?dev.map(x=>`<span class="dv">${esc(x.t)}${x.note?` <small>${esc(x.note)}</small>`:''}</span>`).join(''):'<span class="sub">無</span>','',true)}
+ ${p.dr||p.resident?T('pt-n','醫師',`${p.dr?'主治 '+esc(p.dr):''}${p.dr&&p.resident?' · ':''}${p.resident?esc(p.resident):''}`,''):''}
+ </div>`}
 const V={
  base:(p,c,al)=>{const cs=chads(p,c);return `<div class="card" id="rxAl" style="border:2px solid var(--teal)"><div class="ch"><h3>藥事提醒</h3><span class="pill ${al.some(a=>a.l==='high'&&!p.ack[a.t])?'h':'t'}">${pend(p,al).length} 則待處理</span></div>${alertList(p,al)}<p class="note">依常見仿單／指引產生，僅供參考。</p></div>
  <div class="grid">
