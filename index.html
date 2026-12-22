@@ -53,8 +53,8 @@ header{background:var(--navy);color:#fff;padding:16px clamp(16px,3vw,36px);displ
   </div>
   <div class="hact">
     <button class="btn" data-act="theme" id="themeBtn" aria-label="切換淺色／深色">外觀：自動</button>
-    <span class="wide"><button class="btn pri qx" data-act="dlBk">傳到 iPad</button><button class="btn" data-act="opts">醫師選單</button><button class="btn" data-act="imp">匯入 Excel</button><button class="btn" data-act="handAll">複製全病房摘要</button><button class="btn" data-act="io">備份／還原</button><button class="btn" data-act="wipe">清空病人</button><button class="btn" data-act="reset">重設示範</button></span>
-    <details class="more"><summary class="btn">更多 ▾</summary><div class="menu"><button class="btn qx" data-act="dlBk">傳到 iPad</button><button class="btn" data-act="opts">醫師選單設定</button><button class="btn" data-act="imp">匯入 Excel</button><button class="btn" data-act="handAll">複製全病房摘要</button><button class="btn" data-act="io">備份／還原</button><button class="btn" data-act="wipe">清空病人</button><button class="btn" data-act="reset">重設示範</button></div></details>
+    <span class="wide"><button class="btn pri qx" data-act="dlBk">傳到 iPad</button><button class="btn" data-act="arcExp">匯出轉出病人</button><button class="btn" data-act="opts">醫師選單</button><button class="btn" data-act="imp">匯入 Excel</button><button class="btn" data-act="handAll">複製全病房摘要</button><button class="btn" data-act="io">備份／還原</button><button class="btn" data-act="wipe">清空病人</button><button class="btn" data-act="reset">重設示範</button></span>
+    <details class="more"><summary class="btn">更多 ▾</summary><div class="menu"><button class="btn qx" data-act="dlBk">傳到 iPad</button><button class="btn" data-act="arcExp">匯出轉出病人</button><button class="btn" data-act="opts">醫師選單設定</button><button class="btn" data-act="imp">匯入 Excel</button><button class="btn" data-act="handAll">複製全病房摘要</button><button class="btn" data-act="io">備份／還原</button><button class="btn" data-act="wipe">清空病人</button><button class="btn" data-act="reset">重設示範</button></div></details>
   </div>
 </header>
 <div class="banner"><b id="sv"></b><b id="bk"></b> 資料只存在這台裝置的瀏覽器，不會上傳或跨裝置同步。姓名自動只留姓氏、病歷號只留末 4 碼；SBAR 與紀錄等自由文字請避免寫入可識別資訊。內建資料皆為虛構示範。</div>
@@ -723,7 +723,8 @@ function renderDash(){
  const need=act.filter(o=>o.x.length).sort((a,b)=>(b.x.filter(z=>z.l==='high').length*3+b.x.length)-(a.x.filter(z=>z.l==='high').length*3+a.x.length));
  const clear=act.filter(o=>!o.x.length);
  const nx=act.reduce((n,o)=>n+o.x.length,0);
- $('main').innerHTML=`<div class="hero"><div><div class="eyebrow">今日總覽 · ${TODAY}</div><h2>${ui.cat?`「${esc(ui.cat)}」有 ${need.length} 床需要處理`:need.length?`今天有 ${need.length} 床需要給建議`:'今天各床暫無待處理提醒'}</h2><p>依腎功能、抗血栓、電解質與交互作用規則自動整理；處理完按「已處理」即從清單移除。</p><div style="margin-top:14px"><button class="btn pri" data-act="handAll">複製全病房摘要</button></div></div><svg viewBox="0 0 180 160" aria-hidden="true"><circle cx="90" cy="82" r="72" class="hc" opacity=".85"/><rect x="52" y="34" width="76" height="98" rx="12" fill="#fff" stroke="#ecc6dc" stroke-width="3"/><rect x="72" y="26" width="36" height="16" rx="7" fill="#e6a6cc"/><path d="M62 82h14l6-14 9 26 7-16 4 4h16" fill="none" stroke="#b0508b" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/><path d="M64 108h40M64 118h28" stroke="#f1d6e5" stroke-width="5" stroke-linecap="round"/><g transform="rotate(-35 140 120)"><rect x="122" y="111" width="38" height="18" rx="9" fill="#fff" stroke="#d99ac0" stroke-width="3"/><path d="M141 111v18" stroke="#d99ac0" stroke-width="3"/><rect x="123.5" y="112.5" width="17.5" height="15" rx="7.5" fill="#f3c2dc"/></g><path d="M36 40l3 7 7 3-7 3-3 7-3-7-7-3 7-3z" fill="#f5c86a"/><path d="M150 30l2 5 5 2-5 2-2 5-2-5-5-2 5-2z" fill="#f5c86a"/><circle cx="40" cy="118" r="5" fill="#cfe8d8"/><circle cx="152" cy="70" r="4" fill="#f9d3dc"/></svg></div>
+ const ad=arcDue();
+ $('main').innerHTML=`${ad?`<div class="card" style="border:2px solid var(--mid);background:var(--midbg);display:flex;gap:12px;align-items:center;flex-wrap:wrap"><div style="flex:1 1 260px"><b style="font-size:17px">📦 請匯出 ${esc(ad.pm.replace('-','/'))} 轉出病人資料</b><div class="sub">上個月轉出 ${ad.n} 位。匯出到年度 Excel 與封存檔，轉出超過 ${ARC_KEEP} 個月的病人可順便移出 App。</div></div><button class="btn pri" data-act="arcExp">匯出轉出病人</button><button class="btn" data-act="arcLater">今天先不要</button></div>`:''}<div class="hero"><div><div class="eyebrow">今日總覽 · ${TODAY}</div><h2>${ui.cat?`「${esc(ui.cat)}」有 ${need.length} 床需要處理`:need.length?`今天有 ${need.length} 床需要給建議`:'今天各床暫無待處理提醒'}</h2><p>依腎功能、抗血栓、電解質與交互作用規則自動整理；處理完按「已處理」即從清單移除。</p><div style="margin-top:14px"><button class="btn pri" data-act="handAll">複製全病房摘要</button></div></div><svg viewBox="0 0 180 160" aria-hidden="true"><circle cx="90" cy="82" r="72" class="hc" opacity=".85"/><rect x="52" y="34" width="76" height="98" rx="12" fill="#fff" stroke="#ecc6dc" stroke-width="3"/><rect x="72" y="26" width="36" height="16" rx="7" fill="#e6a6cc"/><path d="M62 82h14l6-14 9 26 7-16 4 4h16" fill="none" stroke="#b0508b" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/><path d="M64 108h40M64 118h28" stroke="#f1d6e5" stroke-width="5" stroke-linecap="round"/><g transform="rotate(-35 140 120)"><rect x="122" y="111" width="38" height="18" rx="9" fill="#fff" stroke="#d99ac0" stroke-width="3"/><path d="M141 111v18" stroke="#d99ac0" stroke-width="3"/><rect x="123.5" y="112.5" width="17.5" height="15" rx="7.5" fill="#f3c2dc"/></g><path d="M36 40l3 7 7 3-7 3-3 7-3-7-7-3 7-3z" fill="#f5c86a"/><path d="M150 30l2 5 5 2-5 2-2 5-2-5-5-2 5-2z" fill="#f5c86a"/><circle cx="40" cy="118" r="5" fill="#cfe8d8"/><circle cx="152" cy="70" r="4" fill="#f9d3dc"/></svg></div>
  <dl class="kpi"><div><dt>在床</dt><dd>${act.length}</dd></div><div class="${need.length?'r':''}"><dt>需給建議</dt><dd>${need.length}</dd></div><div class="a"><dt>未處理提醒</dt><dd>${nx}</dd></div><div><dt>透析（HD／SLED／CRRT／PD）</dt><dd>${act.filter(o=>o.c.dial).length}</dd></div><div><dt>ECMO／IABP</dt><dd>${act.filter(o=>on(o.p,/ecmo|iabp/i)).length}</dd></div><div><dt>今日已查房</dt><dd>${act.filter(o=>o.p.seen===TODAY).length}/${act.length}</dd></div><div class="${act.some(o=>sbarDate(o.p)!==TODAY)?'a':''}"><dt>今日交班已更新</dt><dd>${act.filter(o=>sbarDate(o.p)===TODAY).length}/${act.length}</dd></div></dl>
  <div class="beds">${[...BEDS,...extra].map(b=>{const o=byBed[b];if(!o)return `<div class="bed"><b>${b.replace('CCU-','')}</b><span>空床</span></div>`;const h=o.x.filter(z=>z.l==='high').length;return `<button class="bed ${o.lv}" data-act="sel" data-id="${esc(o.p.id)}"><b>${esc(b.replace('CCU-',''))}${o.p.seen===TODAY?' ✓':''}</b><span>${esc(o.p.name)}</span><span class="bdx">${esc(mainDx(o.p))}</span><span>${o.x.length?`${h?'優先 '+h+' · ':''}待處理 ${o.x.length}`:'無待處理'}</span></button>`}).join('')}</div>
  ${(()=>{const G={};act.forEach(o=>dxTags(o.p).forEach(t=>(G[t]=G[t]||[]).push(o.p.bed)));const E=Object.entries(G).sort((a,b)=>b[1].length-a[1].length);return E.length?`<div class="card" style="margin-bottom:18px"><div class="ch"><h3>依診斷查看</h3><span class="sub">點一下列出是哪幾床</span></div><div class="chips">${E.map(([t,b])=>`<button class="dxc${DXFIX.includes(t)?'':' dyn'}" data-act="dxf" data-d="${esc(t)}" ${DXFIX.includes(t)?'':'title="依診斷自動新增"'}><b>${esc(t)}</b> <span>${b.length} 床</span><small>${esc(b.map(x=>String(x).replace('CCU-','')).join('、'))}</small></button>`).join('')}</div></div>`:''})()}
@@ -868,6 +869,7 @@ const V={
   <p class="note">依勾選的診斷、年齡、性別與 LVEF ≤40% 自動判斷；中風／TIA 請勾「Stroke/TIA」。CHA₂DS₂-VA（ESC 2024，不計性別）：${cs.va} 分。</p></div>
  </div>
  <div class="card">${(()=>{const t=Object.keys(SLK).map(k=>{const L=last(p,k);return `<div><dt>${SLK[k]}</dt><dd><b style="font-size:1.25em">${L?esc(L.v):'—'}</b>${L&&L.d?` <span class="sub">${esc(md(L.d))}</span>`:''}</dd></div>`}).join('');return table('slab',p).replace('</div>',`</div><dl class="info" style="margin-bottom:10px">${t}</dl>`)})()}<p class="note">LDL、HbA1c、Uric acid 住院期間通常只測幾次，記在這裡即可；最新 LDL 會用於 statin 目標比對（ACS &lt;55、CAD &lt;70、DM &lt;100）。</p></div>
+ ${prevCard(p)}
  ${dxCard(p)}
  ${(()=>{const g=gdmt(p);return g?`<div class="card"><div class="ch"><h3>HFrEF 四本柱</h3><span class="pill ${g.miss.length?'m':'t'}">${4-g.miss.length}/4</span></div><div class="sc">${g.it.map(([l,m])=>`<div><span class="${m.length?'y':'n'}">${m.length?'✓':'✕'}</span><span>${esc(l)}${m.length?' · '+esc(m.map(x=>x.name+' '+x.dose+' '+x.freq).join('、')):''}</span><span></span></div>`).join('')}</div><p class="note">勾 HFrEF 或 LVEF ≤40% 時顯示，依使用中藥名比對。</p></div>`:''})()}
  <div class="grid"><div class="card"><div class="ch"><h3>管路 · 支持治療</h3></div>${chipRow(p,'dev')}</div><div class="card"><div class="ch"><h3>診斷 · 共病</h3></div>${chipRow(p,'dx')}<p class="note">點一下切換（黃色＝有）；右側小格可填備註，例如 CKD 分期、HD 135（LDL、HbA1c、UA 請記在「不定期檢驗」）。</p></div></div>
@@ -1098,7 +1100,7 @@ function rxApply(f){const p=P();if(!RX||(!RX.meds.length&&!RX.labs.length)){toas
 function rxPaste(e){if($('ov').hidden||!$('rxz'))return;const it=[...(e.clipboardData||{}).items||[]];const im=it.find(i=>i.type.startsWith('image/'));if(im){e.preventDefault();rxImage(im.getAsFile());return}
  const t=(e.clipboardData||window.clipboardData).getData('text');if(t&&e.target.closest&&e.target.closest('#rxz')){e.preventDefault();RX=RXM==='home'?homeTidy(parseHome(t.replace(/\t/g,' '))):parseText(t.replace(/\t/g,' '));$('rxs').innerHTML=`<p class="sub" id="rxm">從貼上的文字找到 ${RX.meds.length} 項藥品、${RX.labs.length} 項檢驗值。</p>`;rxRender()}}
 document.addEventListener('paste',rxPaste);
-document.addEventListener('change',e=>{if(e.target.id==='rxf'&&e.target.files[0])rxImage(e.target.files[0])});
+document.addEventListener('change',e=>{if(e.target.id==='rxf'&&e.target.files[0])rxImage(e.target.files[0]);if(e.target.id==='prevf'&&e.target.files[0]){prevFromFile(e.target.files[0]);e.target.value=''}});
 document.addEventListener('dragover',e=>{if(e.target.closest&&e.target.closest('#rxz'))e.preventDefault()});
 document.addEventListener('drop',e=>{const z=e.target.closest&&e.target.closest('#rxz');if(!z)return;e.preventDefault();const f=[...e.dataTransfer.files].find(f=>f.type.startsWith('image/'));if(f)rxImage(f)});
 
@@ -1118,6 +1120,80 @@ function merge(d){const L=new Map(db.patients.map(p=>[p.id,p])),dl=new Map();
  if(o.flowx){const fx=db.opts.flowx||[];o.flowx.forEach(x=>{if(!fx.some(y=>y.k===x.k))fx.push(x)});db.opts.flowx=fx}
  if((d.savedAt||'')>(db.savedAt||'')){db.savedAt=d.savedAt;db.savedBy=d.savedBy}
  snapAll();return r}
+async function saveFile(name,blob){let ok=false;
+ try{const dl=window.claude?.use?await Promise.race([window.claude.use('downloads'),new Promise(r=>setTimeout(()=>r(null),3000))]):null;if(dl){await dl.save({filename:name,data:blob});ok=true}}catch(e){if(window.claude?.use){toast('未下載：'+(e&&e.message||'已取消'),false);return false}}
+ if(!ok){try{const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},2000);ok=true}catch(e){}}
+ return ok}
+/* ===== 轉出病人封存 ===== */
+const ARC_KEEP=6;
+const ymOf=d=>String(d||'').slice(0,7);
+function prevMonth(){const d=new Date(TODAY+'T00:00');d.setDate(1);d.setMonth(d.getMonth()-1);return ymd(d).slice(0,7)}
+function firstWorkday(ym){const d=new Date(ym+'-01T00:00');while(d.getDay()===0||d.getDay()===6)d.setDate(d.getDate()+1);return ymd(d)}
+function arcDue(){const pm=prevMonth();db.arcDone=db.arcDone||{};if(db.arcDone[pm])return null;if(TODAY<firstWorkday(TODAY.slice(0,7)))return null;if(ui.arcSnooze===TODAY)return null;
+ const n=db.patients.filter(p=>p.status==='archived'&&ymOf(p.discharge)===pm).length;return {pm,n}}
+const L2=a=>a.filter(Boolean).join('\n');
+function arcRows(p){const c=calc(p),sb=sbarOf(p),LG=logOf(p),last=LG[LG.length-1];
+ const R=[[`■ ${p.bed}　${p.name}　${p.chart}　${p.sex||''}　${p.birth||''}`,''],
+ ['住院',`DOA ${p.doa||'—'}　入 CCU ${p.ccuIn||'—'}　轉出 ${p.discharge||'—'}`],
+ ['身高／體重',`${p.ht?p.ht+' cm':'—'} / ${c.bw?(+c.bw.toFixed(1))+' kg':'—'}`],
+ ['過敏',p.allergy||'—'],['主治／住院醫師',[p.dr,p.resident].filter(Boolean).join('／')||'—'],
+ ['入院診斷',L2(sb.adx.map(a=>a.text))||'—'],['病史',L2(sb.hx)||'—'],
+ ['診斷標籤',p.dx.filter(x=>x.on).map(x=>x.t+(x.note?'('+x.note+')':'')).join('、')||'—'],
+ ['管路',p.dev.filter(x=>x.on).map(x=>x.t+(x.note?' '+x.note:'')).join('、')||'—'],
+ ['HomeMed',L2((p.home||[]).map(h=>`${h.name} ${h.dose||''} ${h.route||''} ${h.freq||''}（${h.plan||''}）`))||'—'],
+ ['住院用藥',L2(p.meds.map(m=>`${m.start||''}～${m.end||''}　${m.name} ${m.dose||''} ${m.route||''} ${m.freq||''}`))||'—'],
+ ['抗生素',L2(p.abx.map(m=>`${m.start||''}～${m.end||''}　${m.name} ${m.dose||''} ${m.freq||''}${m.ind?'（'+m.ind+'）':''}`))||'—'],
+ ['培養',L2((p.cx||[]).map(x=>`${x.date||''} ${x.site||''} ${x.org||''} ${x.sens||''}`))||'—'],
+ ['TDM',L2((p.tdm||[]).map(x=>Object.values(x).filter(Boolean).join(' ')))||'—'],
+ ['Echo',L2((p.echo||[]).map(x=>`${x.date||''} ${x.lvef?'EF '+x.lvef+'%':''} ${x.text||''}`))||'—'],
+ ['CAG',L2((p.cag||[]).map(x=>`${x.date||''} ${x.text||''}`))||'—'],
+ ['其他檢查',L2((p.exam||[]).map(x=>`${x.date||''} ${x.type||''}：${x.text||''}`))||'—'],
+ ['不定期檢驗',L2((p.slab||[]).map(x=>`${x.date||''} ${x.ldl?'LDL '+x.ldl:''} ${x.a1c?'HbA1c '+x.a1c:''} ${x.ua?'UA '+x.ua:''}`))||'—'],
+ ['藥師紀錄',L2((p.notes||[]).slice().sort((a,b)=>String(a.date).localeCompare(String(b.date))).map(x=>`${x.date||''} ${x.text||''}`))||'—'],
+ ['最後 SBAR',last?`${last.date}\n${last.text}`:(p.sbar||'—')],[]];
+ return R.map(r=>r.map(v=>String(v).slice(0,32000)))}
+async function arcExport(year,prevFile){try{await loadX()}catch(e){toast('無法載入 Excel 元件',false);return null}
+ let old=[];if(prevFile){try{const d=JSON.parse(await prevFile.text());old=Array.isArray(d.patients)?d.patients:[]}catch(e){toast('封存檔格式不正確',false);return null}}
+ const mine=db.patients.filter(p=>p.status==='archived'&&String(p.discharge||'').startsWith(year));
+ const by=new Map();old.filter(p=>String(p.discharge||'').startsWith(year)).forEach(p=>by.set(p.id,p));mine.forEach(p=>{const o=by.get(p.id);if(!o||(p.upd||'')>=(o.upd||''))by.set(p.id,p)});
+ const all=[...by.values()].sort((a,b)=>String(a.discharge).localeCompare(String(b.discharge))||String(a.bed).localeCompare(String(b.bed)));
+ if(!all.length){toast(`${year} 年沒有轉出病人`,false);return null}
+ const wb=XLSX.utils.book_new();
+ for(let m=1;m<=12;m++){const ym=`${year}-${pad(m)}`,ps=all.filter(p=>ymOf(p.discharge)===ym);if(!ps.length)continue;
+  const aoa=[[`${year} 年 ${m} 月轉出病人（${ps.length} 位）`,''],[]];ps.forEach(p=>aoa.push(...arcRows(p)));
+  const ws=XLSX.utils.aoa_to_sheet(aoa);ws['!cols']=[{wch:16},{wch:110}];XLSX.utils.book_append_sheet(wb,ws,`${m}月`)}
+ const ab=XLSX.write(wb,{bookType:'xlsx',type:'array'});
+ const ok1=await saveFile(`CCU轉出病人_${year}.xlsx`,new Blob([ab],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}));if(!ok1)return null;
+ const ok2=await saveFile(`CCU轉出病人_${year}.json`,new Blob([JSON.stringify({kind:'ccu-archive',year,exportedAt:nowS(),patients:all})],{type:'application/json'}));if(!ok2)return null;
+ return {all,mine}}
+function arcModal(){const pm=prevMonth(),yr=pm.slice(0,4),pg=(db.arcPurged||{})[yr]||0;
+ modal('匯出轉出病人',`<p class="w">產生 <b>CCU轉出病人_年份.xlsx</b>（每月一個工作表，方便查詢與複製）與同名 <b>.json</b> 封存檔（之後再轉入時可讀回）。兩個檔案請存在同一個資料夾，每次匯出覆蓋舊檔即可。</p>
+ <label>年份<input name="yr" value="${yr}" inputmode="numeric"></label>
+ <label class="w">上次匯出的封存檔（.json）${pg?`<b style="color:var(--hi)">　這個年份已有 ${pg} 位病人移出 App，請選上次的 CCU轉出病人_${yr}.json，匯出的檔案才會完整</b>`:'（選填）'}<input type="file" name="pf" accept=".json,application/json"></label>
+ <p class="note">檔案內姓名、病歷號已遮蔽，但病史內容完整，請存在醫院電腦或加密資料夾。</p>`,async f=>{const yr2=f.elements.yr.value.trim(),pf=f.elements.pf.files[0];const py=(db.arcPurged||{})[yr2]||0;
+  if(py&&!pf){toast(`請選上次的 CCU轉出病人_${yr2}.json，否則已移出的 ${py} 位不會出現在新檔案`,false);return false}
+  close();const r=await arcExport(yr2,pf);if(!r)return;
+  db.arcDone=db.arcDone||{};for(let m=1;m<=12;m++){const ym=`${yr2}-${pad(m)}`;if(ym<TODAY.slice(0,7))db.arcDone[ym]=nowS()}save();
+  toast(`已匯出 ${r.all.length} 位轉出病人`,true);
+  const cut=(()=>{const d=new Date(TODAY+'T00:00');d.setMonth(d.getMonth()-ARC_KEEP);return ymd(d)})();
+  const old=r.mine.filter(p=>p.discharge&&p.discharge<=cut);
+  if(old.length)setTimeout(()=>modal('移出較舊的轉出病人',`<p class="w">有 ${old.length} 位病人轉出已超過 ${ARC_KEEP} 個月（${esc(cut)} 以前），資料已包含在剛匯出的檔案中。要從 App 移出以節省空間嗎？</p><p class="note">${old.map(p=>esc(p.bed+' '+p.name+'（'+md(p.discharge)+'）')).join('、')}</p><p class="note">之後再轉入時，可在新病人的「前次住院」選擇封存檔帶入。</p>`,()=>mut(`已移出 ${old.length} 位`,()=>{const ids=new Set(old.map(p=>p.id));db.patients=db.patients.filter(p=>!ids.has(p.id));db.arcPurged=db.arcPurged||{};old.forEach(p=>{const y=String(p.discharge).slice(0,4);db.arcPurged[y]=(db.arcPurged[y]||0)+1})}),'移出'),400)},'匯出')}
+/* ===== 再次轉入：帶入前次資料 ===== */
+const sn=n=>String(n||'').trim().charAt(0);
+function prevMatch(p,pool){return pool.filter(q=>q.id!==p.id&&q.status!=='active'&&q.chart&&p.chart&&String(q.chart).slice(-4)===String(p.chart).slice(-4)&&sn(q.name)===sn(p.name)&&(!p.birth||!q.birth||p.birth===q.birth)).sort((a,b)=>String(b.discharge).localeCompare(String(a.discharge)))}
+function carryPrev(p,q){const sb=sbarOf(q),LG=logOf(q),last=LG[LG.length-1];
+ p.prev=(p.prev||[]).filter(x=>x.id!==q.id);p.prev.unshift({id:q.id,doa:q.doa,ccuIn:q.ccuIn,discharge:q.discharge,adx:sb.adx.map(a=>a.text),hx:sb.hx,abx:q.abx.map(m=>`${m.start||''}～${m.end||''} ${m.name} ${m.dose||''} ${m.freq||''}`),notes:(q.notes||[]).slice(-5).map(x=>`${x.date||''} ${x.text||''}`),sbar:last?last.date+'\n'+last.text:''});
+ ['ht','allergy','sex','birth'].forEach(k=>{if(!p[k]&&q[k])p[k]=q[k]});if(!p.bw&&q.bw)p.bw=q.bw;
+ (q.dx||[]).forEach(x=>{if(!x.on)return;const y=p.dx.find(z=>z.t===x.t);if(y){y.on=true;y.note=y.note||x.note}else p.dx.push(JSON.parse(JSON.stringify(x)))});
+ const key=h=>low(h.name).replace(/[^a-z0-9]/g,'').slice(0,13);(q.home||[]).forEach(h=>{if(!p.home.some(x=>key(x)===key(h)))p.home.push(Object.assign({},h,{plan:'待評估',note:[h.note,'前次住院帶入'].filter(Boolean).join('；')}))});
+ ['echo','cag','exam','slab'].forEach(k=>{p[k]=p[k]||[];(q[k]||[]).forEach(x=>{const j=JSON.stringify(x);if(!p[k].some(y=>JSON.stringify(y)===j))p[k].push(JSON.parse(j))})})}
+function prevAsk(p,list,src){const q=list[0];modal('曾經住過 CCU',`<p class="w">${esc(p.name)}（${esc(p.chart)}）可能是 ${esc(md(q.discharge)||'—')} 轉出的 ${esc(q.bed)} 病人${src?'（來自封存檔）':''}。要帶入前次資料嗎？</p><p class="note">會帶入：身高、過敏、診斷標籤、病史與入院診斷、HomeMed（處置改為待評估）、Echo／CAG／其他檢查、不定期檢驗，並在「前次住院」顯示前次抗生素、藥師紀錄與最後 SBAR。每日紀錄、住院用藥、抗生素、交班紀錄不會帶入。</p>`,()=>mut('已帶入前次住院資料',()=>carryPrev(p,q)),'帶入')}
+async function prevFromFile(file){const p=P();let d;try{d=JSON.parse(await file.text())}catch(e){toast('封存檔格式不正確',false);return}
+ const pool=(Array.isArray(d.patients)?d.patients:[]).map(q=>Object.assign({},q,{status:'archived'}));const m=prevMatch(p,pool);
+ if(!m.length){toast('封存檔裡沒有找到病歷號末 4 碼、姓氏（與生日）相同的病人',false);return}prevAsk(p,m,true)}
+function prevCard(p){const L=p.prev||[];const inApp=prevMatch(p,db.patients).filter(q=>!L.some(x=>x.id===q.id));
+ return `<div class="card"><div class="ch"><h3>前次住院</h3><span class="pill">${L.length} 次</span></div>${L.length?L.map(x=>`<details class="hist"><summary><b>${esc(md(x.doa)||'—')}～${esc(md(x.discharge)||'—')}</b> <span class="sub">${esc((x.adx||[])[0]||'')}</span></summary><dl class="info"><div class="w"><dt>入院診斷</dt><dd>${esc((x.adx||[]).join('；')||'—')}</dd></div><div class="w"><dt>病史</dt><dd>${esc((x.hx||[]).join('；')||'—')}</dd></div><div class="w"><dt>抗生素</dt><dd>${esc((x.abx||[]).join('\n')||'—').replace(/\n/g,'<br>')}</dd></div><div class="w"><dt>藥師紀錄（最後 5 筆）</dt><dd>${esc((x.notes||[]).join('\n')||'—').replace(/\n/g,'<br>')}</dd></div></dl>${x.sbar?`<pre class="ho">${esc(x.sbar)}</pre>`:''}</details>`).join(''):`<p class="sub">${inApp.length?`App 內找到 ${inApp.length} 筆可能的前次住院。`:'沒有前次住院資料。'}</p>`}
+ <div class="fbar">${inApp.length?'<button class="btn sm pri" data-act="prevApp">從已轉出病人帶入</button>':''}<label class="btn sm" style="cursor:pointer">從封存檔帶入<input type="file" id="prevf" accept=".json,application/json" hidden></label></div><p class="note">比對病歷號末 4 碼、姓氏與生日。</p></div>`}
 async function dlBackup(){const ns=nowS().replace(/[-:]/g,'').replace(' ','_'),name=`CCU查房備份_${ns}_${DEVN}.json`,data=JSON.stringify(db);let ok=false;
  try{const dl=window.claude?.use?await Promise.race([window.claude.use('downloads'),new Promise(r=>setTimeout(()=>r(null),3000))]):null;if(dl){await dl.save({filename:name,data:new Blob([data],{type:'application/json'})});ok=true}}catch(e){if(window.claude?.use){toast('未下載：'+(e&&e.message||'已取消'),false);return}}
  if(!ok){try{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([data],{type:'application/json'}));a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},2000);ok=true}catch(e){}}
@@ -1150,8 +1226,11 @@ const H={
  addDate:()=>{const p=P(),v=normDate($('nd').value);if(v===null){toast('日期看不懂，可輸入 12/22、1222 或 2026-12-22',false);return}if(!v)return;if(p.flow.dates.includes(v)){toast('這個日期已存在',false);return}mut('已新增日期',()=>p.flow.dates.push(v))},
  delDate:d=>{const p=P();mut(`已刪除 ${d.d}`,()=>{p.flow.dates=p.flow.dates.filter(x=>x!==d.d);for(const k in p.flow.v)delete p.flow.v[k][d.d]})},
  editP:()=>{const p=P();modal('編輯基本資料',fields(pf(p),p),f=>{const v=pfCollect(p,f);if(!v)return false;mut('已更新基本資料',()=>maskP(Object.assign(p,v)))})},
- newP:()=>{const free=BEDS.find(b=>!db.patients.some(p=>p.status==='active'&&p.bed===b))||'';modal('新增病人',fields(pf(null),{bed:free,sex:'男',doa:TODAY}),f=>{const v=pfCollect(null,f);if(!v)return false;if(!v.bed){toast('請填床位',false);return false}const p=maskP(Object.assign(blank(),v));mut('已新增病人',()=>{db.patients.push(p);ui.sel=p.id;ui.page='p';ui.view='active';ui.tab='base'})})},
+ newP:()=>{const free=BEDS.find(b=>!db.patients.some(p=>p.status==='active'&&p.bed===b))||'';modal('新增病人',fields(pf(null),{bed:free,sex:'男',doa:TODAY}),f=>{const v=pfCollect(null,f);if(!v)return false;if(!v.bed){toast('請填床位',false);return false}const p=maskP(Object.assign(blank(),v));mut('已新增病人',()=>{db.patients.push(p);ui.sel=p.id;ui.page='p';ui.view='active';ui.tab='base'});const m=prevMatch(p,db.patients);if(m.length)setTimeout(()=>prevAsk(p,m),300)})},
  arch:()=>{const p=P();modal('轉出',`<p class="w">把 ${esc(p.bed)} ${esc(p.name)} 轉出？資料保留在「已轉出」，可以恢復。</p><label>轉出日<input type="text" name="d" value="${TODAY}" placeholder="例：12/22、1222 或 2026-12-22"></label>`,f=>mut('已轉出',()=>{p.status='archived';p.discharge=normDate(f.elements.d.value)||TODAY;ui.page='dash'}),'轉出')},
+ arcExp:()=>arcModal(),
+ arcLater:()=>{ui.arcSnooze=TODAY;save();render()},
+ prevApp:()=>{const p=P(),m=prevMatch(p,db.patients).filter(q=>!(p.prev||[]).some(x=>x.id===q.id));if(m.length)prevAsk(p,m)},
  unarch:()=>{const p=P();mut('已恢復在床',()=>{p.status='active';p.discharge='';ui.view='active'})},
  copyHo:()=>copy(summary(P())),
  handAll:()=>copy(db.patients.filter(p=>p.status==='active').sort((a,b)=>String(a.bed).localeCompare(String(b.bed),undefined,{numeric:true})).map(summary).join('\n\n────────\n\n')),
