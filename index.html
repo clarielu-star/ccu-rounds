@@ -636,6 +636,13 @@ function alerts(p,c){
   if(!L||days(L.date)>win){if(dy>=st)add('mid','TDM',`${m.name} 使用中，${L?'最近一次 '+md(L.date)+'（'+L.level+'）':'尚無 TDM'}：${msg}。`)}
   else{const v=num(L.level);if(v!=null&&((lo!=null&&v<lo)||(hi!=null&&v>hi)))add(k==='dig'&&v>2?'high':'mid','TDM',`${lb} 濃度 ${L.level}（${md(L.date)}）${lo!=null&&v<lo?'偏低':'偏高'}：評估調整劑量。`);
    if(k==='vanco'&&!d){const cr0=series(p,'cr').filter(r=>r.d<=L.date).pop(),cr1=last(p,'cr');if(cr0&&cr1&&cr1.d>L.date&&cr1.v-cr0.v>=.3)add('mid','TDM',`Vancomycin：TDM 後 SCR ${cr0.v} → ${cr1.v}，建議重測濃度。`)}}}
+ /* PPI 健保給付：≥2 種抗凝／抗血小板，或 6 個月內胃鏡報告 */
+ {const ppi=actAll(p).filter(m=>/prazole|pantoloc|nexium|losec|takepron|pariet|dexilant|vonoprazan|takecab/i.test(m.name));
+  if(ppi.length){const at=[...new Map(actAll(p).filter(m=>clsOf(m)==='抗凝／抗血小板'&&!/alteplase|actilyse|tenecteplase/i.test(m.name)).map(m=>[low(m.name).split(/[\s(]/)[0],m])).values()];
+   const lim=ymd(new Date(Date.now()-183*864e5));const egd=(p.exam||[]).filter(e=>/胃鏡|egd|panendo|\bpes\b|upper\s*gi\s*endo/i.test(e.type+' '+e.text)&&e.date&&e.date>=lim).sort((a,b)=>b.date.localeCompare(a.date))[0];
+   const pn=ppi.map(m=>m.name).join('、');
+   if(at.length>=2||egd)add('info','健保',`${pn}：符合 PPI 健保給付（${[at.length>=2?`併用 ${at.length} 種抗凝／抗血小板：${at.map(m=>m.name).join('、')}`:'',egd?`${md(egd.date)} 胃鏡報告`:''].filter(Boolean).join('；')}）。`);
+   else add('mid','健保',`${pn}：未符合 PPI 健保給付條件（需併用 ≥2 種抗凝／抗血小板，或 6 個月內有胃鏡報告；目前抗凝／抗血小板 ${at.length} 種${at.length?'：'+at.map(m=>m.name).join('、'):''}）。請確認適應症，或改自費／H2RA。`)}}
  /* HomeMed 對照住院醫囑 */
  {const no=[],df=[];(p.home||[]).forEach(h=>{if(hOff(h))return;const c=homeCmp(p,h);if(!c)return;const n=String(h.name).split(/\s*\(/)[0];if(c.s==='none')no.push(n);else if(c.s==='diff'&&!/調整/.test(h.plan||''))df.push(`${n}（${c.why}）`)});
   if(no.length)add('mid','HomeMed',`HomeMed 有 ${no.length} 項未開立住院醫囑：${no.join('、')}；確認是刻意暫停或漏開，處置可改為「暫停／停用」。`);
