@@ -53,11 +53,11 @@ header{background:var(--navy);color:#fff;padding:16px clamp(16px,3vw,36px);displ
   </div>
   <div class="hact">
     <button class="btn" data-act="theme" id="themeBtn" aria-label="切換淺色／深色">外觀：自動</button>
-    <span class="wide"><button class="btn pri qx" data-act="dlBk">傳到 iPad</button><button class="btn" data-act="arcExp">匯出轉出病人</button><button class="btn" data-act="lockSet">🔒 App 鎖定</button><button class="btn" data-act="opts">醫師選單</button><button class="btn" data-act="imp">匯入 Excel</button><button class="btn" data-act="handAll">複製全病房摘要</button><button class="btn" data-act="io">備份／還原</button><button class="btn" data-act="wipe">清空病人</button><button class="btn" data-act="reset">重設示範</button></span>
-    <details class="more"><summary class="btn">更多 ▾</summary><div class="menu"><button class="btn qx" data-act="dlBk">傳到 iPad</button><button class="btn" data-act="arcExp">匯出轉出病人</button><button class="btn" data-act="lockSet">🔒 App 鎖定</button><button class="btn" data-act="opts">醫師選單設定</button><button class="btn" data-act="imp">匯入 Excel</button><button class="btn" data-act="handAll">複製全病房摘要</button><button class="btn" data-act="io">備份／還原</button><button class="btn" data-act="wipe">清空病人</button><button class="btn" data-act="reset">重設示範</button></div></details>
+    <span class="wide"><button class="btn pri qx" data-act="dlBk">傳到 iPad</button><button class="btn" data-act="arcExp">匯出轉出病人</button><button class="btn" data-act="cloud">☁️ 雲端同步</button><button class="btn" data-act="lockSet">🔒 App 鎖定</button><button class="btn" data-act="opts">醫師選單</button><button class="btn" data-act="imp">匯入 Excel</button><button class="btn" data-act="handAll">複製全病房摘要</button><button class="btn" data-act="io">備份／還原</button><button class="btn" data-act="wipe">清空病人</button><button class="btn" data-act="reset">重設示範</button></span>
+    <details class="more"><summary class="btn">更多 ▾</summary><div class="menu"><button class="btn qx" data-act="dlBk">傳到 iPad</button><button class="btn" data-act="arcExp">匯出轉出病人</button><button class="btn" data-act="cloud">☁️ 雲端同步</button><button class="btn" data-act="lockSet">🔒 App 鎖定</button><button class="btn" data-act="opts">醫師選單設定</button><button class="btn" data-act="imp">匯入 Excel</button><button class="btn" data-act="handAll">複製全病房摘要</button><button class="btn" data-act="io">備份／還原</button><button class="btn" data-act="wipe">清空病人</button><button class="btn" data-act="reset">重設示範</button></div></details>
   </div>
 </header>
-<div class="banner"><b id="sv"></b><b id="bk"></b> 資料只存在這台裝置的瀏覽器，不會上傳或跨裝置同步。姓名自動只留姓氏、病歷號只留末 4 碼；SBAR 與紀錄等自由文字請避免寫入可識別資訊。內建資料皆為虛構示範。</div>
+<div class="banner"><b id="sv"></b><b id="bk"></b><b id="cst" style="margin-left:6px"></b> 資料只存在這台裝置的瀏覽器，不會上傳或跨裝置同步。姓名自動只留姓氏、病歷號只留末 4 碼；SBAR 與紀錄等自由文字請避免寫入可識別資訊。內建資料皆為虛構示範。</div>
 <input type="file" id="xf" accept=".xlsx,.xlsm,.xls" hidden>
 
 <style>
@@ -457,7 +457,7 @@ function stamp(){const now=new Date().toISOString();let ch=false;const ids=new S
  const o=JSON.stringify(db.opts||{});if(o!==snapO){snapO=o;ch=true}
  if(ch){const d=new Date(),z=n=>String(n).padStart(2,'0');db.savedAt=`${d.getFullYear()}-${z(d.getMonth()+1)}-${z(d.getDate())} ${z(d.getHours())}:${z(d.getMinutes())}`;db.savedBy=DEVN}}
 snapAll();
-const save=()=>{try{stamp();localStorage.setItem(KEY,JSON.stringify(db));localStorage.setItem(KEY+'-ui',JSON.stringify(ui))}catch(e){toast('瀏覽器無法儲存，請用「備份」保留資料',false)}};
+const save=()=>{try{stamp();localStorage.setItem(KEY,JSON.stringify(db));localStorage.setItem(KEY+'-ui',JSON.stringify(ui))}catch(e){toast('瀏覽器無法儲存，請用「備份」保留資料',false)}if(typeof cloudKick==='function')cloudKick()};
 const undo=[];
 function mut(msg,fn,keep){undo.push(JSON.stringify(db));if(undo.length>40)undo.shift();fn();save();if(!keep)render();else renderSide();if(msg)toast(msg,true)}
 let tt;function toast(m,u){$('tmsg').textContent=m;$('tundo').hidden=!u;$('toast').hidden=false;clearTimeout(tt);tt=setTimeout(()=>$('toast').hidden=true,5000)}
@@ -1146,6 +1146,55 @@ document.addEventListener('drop',e=>{const z=e.target.closest&&e.target.closest(
 function restore(txt,mode){let d;try{d=JSON.parse(txt);if(!Array.isArray(d.patients))throw 0}catch(e){toast('檔案格式不正確，未匯入',false);return false}
  if(mode==='merge'){let r;mut('',()=>{r=merge(d);ui.page='dash'});toast(`已合併：新增 ${r.add}、更新 ${r.upd}、保留本機 ${r.keep}${r.rm?'、移除 '+r.rm:''} 位病人`,true);return true}
  mut(`已取代為備份檔的 ${d.patients.length} 位病人`,()=>{d.patients.forEach(maskP);d.masked=true;d.staffMasked=true;d.lastBackup=db.lastBackup;db=d;snapAll();ui.page='dash'});return true}
+/* ===== 雲端同步（Claude 帳號，預設關閉，每台裝置各自開啟） ===== */
+const CLK=KEY+'-cloud';const CS={db:null,uid:null,unsub:null,pushed:new Map(),meta:'',timer:null,busy:false,again:false,st:'',pend:null,ready:false};
+const cloudOn=()=>{try{return localStorage.getItem(CLK)==='1'}catch(e){return false}};
+const cloudAvail=()=>!!(window.claude&&window.claude.use);
+function cst(t,warn){CS.st=t;const e=$('cst');if(e){e.textContent=t?'☁️ '+t:'';e.style.color=warn?'var(--hi)':'var(--teal)'}}
+const metaOf=()=>({opts:db.opts||{},del:db.del||[],savedAt:db.savedAt||'',savedBy:db.savedBy||'',arcDone:db.arcDone||{},arcPurged:db.arcPurged||{},nm1:!!db.nm1});
+const pid=id=>'p_'+String(id).replace(/[^A-Za-z0-9_\-.~:@+]/g,'_');
+async function cloudConn(){if(CS.db&&CS.uid)return true;if(!cloudAvail())return false;
+ const [d,u]=await Promise.all([window.claude.use('db'),window.claude.use('user')]);if(!d||!u){cst('無法連線雲端（請確認已登入 Claude）',true);return false}
+ const id=await u.id();if(!id){cst('無法取得帳號，雲端同步暫停',true);return false}CS.db=d;CS.uid=id;return true}
+const col=()=>CS.db.collection('data/users/'+CS.uid);
+function remoteData(snap){const ps=[],m={};snap.docs.forEach(x=>{const v=x.data()||{};if(x.id==='meta')Object.assign(m,v);else if(x.id.startsWith('p_')&&typeof v.json==='string'){try{ps.push(JSON.parse(v.json))}catch(e){}}});return Object.assign({patients:ps},m)}
+function applyRemote(d){const before=JSON.stringify(db.patients.map(p=>[p.id,p.upd]))+JSON.stringify(db.opts);merge(d);if(d.arcDone)db.arcDone=Object.assign({},d.arcDone,db.arcDone||{});if(d.arcPurged){db.arcPurged=db.arcPurged||{};Object.entries(d.arcPurged).forEach(([y,n])=>{db.arcPurged[y]=Math.max(db.arcPurged[y]||0,n)})}
+ const after=JSON.stringify(db.patients.map(p=>[p.id,p.upd]))+JSON.stringify(db.opts);
+ try{localStorage.setItem(KEY,JSON.stringify(db))}catch(e){}return before!==after}
+function softRender(){const a=document.activeElement;if((a&&/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName))||!$('ov').hidden){CS.pend=true;return}CS.pend=false;render()}
+document.addEventListener('focusout',()=>setTimeout(()=>{if(CS.pend){const a=document.activeElement;if(!(a&&/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName))){CS.pend=false;render()}}},300));
+async function cloudStart(){if(!cloudOn()||!cloudAvail())return;cst('連線中…');if(!await cloudConn())return;
+ if(CS.unsub)CS.unsub();let first=true;const tm=setTimeout(()=>{if(first)cst('雲端暫時連不上，資料先存在本機',true)},10000);
+ CS.unsub=col().onSnapshot(snap=>{if(snap.metadata.fromCache&&first)return;clearTimeout(tm);
+   snap.docs.forEach(x=>{if(x.id.startsWith('p_')){const v=x.data()||{};CS.pushed.set(x.id,v.upd||'')}});
+   const ch=applyRemote(remoteData(snap));if(first){first=false;CS.ready=true;cloudKick(true)}
+   cst('已同步 '+nowS().slice(11));if(ch)softRender()},
+  e=>{clearTimeout(tm);cst('雲端同步中斷（'+(e&&e.code||'錯誤')+'），資料仍存在本機',true)})}
+function cloudKick(now){if(!cloudOn()||!CS.ready)return;clearTimeout(CS.timer);CS.timer=setTimeout(cloudPush,now?50:1500)}
+async function cloudPush(){if(CS.busy){CS.again=true;return}CS.busy=true;cst('同步中…');let err='';
+ try{const ids=new Set();
+  for(const p of db.patients){const k=pid(p.id);ids.add(k);const u=p.upd||'';if(CS.pushed.get(k)===u&&CS.pushed.has(k))continue;const json=JSON.stringify(p);
+   if(json.length>250000){err='有病人資料過大，未上傳雲端：'+p.bed;continue}
+   await col().doc(k).set({upd:u,json});CS.pushed.set(k,u)}
+  for(const k of [...C.pushed.keys()])if(!ids.has(k)){await col().doc(k).delete();CS.pushed.delete(k)}
+  const m=JSON.stringify(metaOf());if(m!==CS.meta){await col().doc('meta').set(metaOf());CS.meta=m}
+ }catch(e){err='雲端同步失敗（'+(e&&e.code||'錯誤')+'），資料仍存在本機'}
+ CS.busy=false;cst(err||'已同步 '+nowS().slice(11),!!err);if(CS.again){CS.again=false;cloudKick()}}
+function cloudModal(){if(!cloudAvail()){modal('雲端同步',`<p class="w">雲端同步只能在 Claude 上的版本（桌機 App、Claude App 或 claude.ai）使用。這個離線版（GitHub）請繼續用備份檔同步。</p>`,null,'');return}
+ const on=cloudOn();
+ modal('☁️ 雲端同步',`<p class="w">${on?'這台裝置<b>已開啟</b>雲端同步。':'這台裝置<b>尚未開啟</b>雲端同步。'}開啟後，資料會同時存到你的 Claude 帳號，其他登入同一帳號、也開啟同步的裝置（例如家裡的 iPad Air）打開 Claude 上的「CCU 查房手札」就會自動看到最新資料。</p>
+ <p class="note">資料存在你帳號私人的位置，只有你登入時看得到。姓名、病歷號、醫師姓名已遮蔽，但病史、用藥、檢驗內容完整，請先確認醫院規定。醫院的離線版（GitHub）不會同步，仍用備份檔。App 鎖定的 PIN 碼不會同步，每台裝置各自設定。</p>
+ ${on?`<label class="w" style="flex-direction:row;gap:8px;align-items:center"><input type="checkbox" name="wipe" style="width:auto;min-height:0"> 關閉時一併刪除雲端上的資料</label>`:`<div class="w"><b>這台裝置的資料要怎麼處理？</b><label style="flex-direction:row;gap:8px;align-items:flex-start;margin-top:6px"><input type="radio" name="mode" value="merge" checked style="width:auto;min-height:0;margin-top:3px"><span><b>合併</b>：雲端與這台裝置的資料合併，同一位病人以較晚修改的為準（桌機第一次開啟選這個）。</span></label><label style="flex-direction:row;gap:8px;align-items:flex-start;margin-top:6px"><input type="radio" name="mode" value="cloud" style="width:auto;min-height:0;margin-top:3px"><span><b>改用雲端資料</b>：清掉這台裝置的資料（例如示範病人），完全換成雲端上的資料（新裝置第一次開啟選這個）。</span></label></div>`}`,
+ async f=>{if(on){localStorage.removeItem(CLK);if(CS.unsub){CS.unsub();CS.unsub=null}CS.ready=false;const wipe=f.elements.wipe&&f.elements.wipe.checked;cst('');
+   if(wipe&&await cloudConn()){try{const sn=await col().get();for(const x of sn.docs)await col().doc(x.id).delete();toast('已關閉同步並刪除雲端資料',true)}catch(e){toast('雲端資料刪除失敗，可稍後再試',false)}}else toast('已關閉這台裝置的雲端同步',true);CS.pushed.clear();CS.meta='';return}
+  const mode=(f.querySelector('input[name=mode]:checked')||{}).value||'merge';cst('連線中…');if(!await cloudConn()){toast('無法連線雲端，請確認已登入 Claude',false);return false}
+  let sn;try{sn=await col().get()}catch(e){toast('讀取雲端資料失敗（'+(e&&e.code||'錯誤')+'）',false);return false}
+  if(sn.metadata&&sn.metadata.fromCache){toast('雲端還沒回應，請稍後再試',false);return false}
+  const rd=remoteData(sn);
+  if(mode==='cloud'){if(!rd.patients.length){toast('雲端上還沒有資料，請先在桌機開啟同步',false);return false}
+   mut('已改用雲端資料',()=>{db.patients=rd.patients;db.opts=rd.opts||db.opts;db.del=rd.del||[];db.arcDone=rd.arcDone||{};db.arcPurged=rd.arcPurged||{};db.savedAt=rd.savedAt;db.savedBy=rd.savedBy;db.masked=true;db.staffMasked=true;db.nm1=true;snapAll();ui.sel=null;ui.page='dash'})}
+  else{mut('',()=>{applyRemote(rd)})}
+  localStorage.setItem(CLK,'1');toast('已開啟雲端同步',true);cloudStart()},on?'關閉同步':'開啟同步')}
 function merge(d){const L=new Map(db.patients.map(p=>[p.id,p])),dl=new Map();
  [...(db.del||[]),...(d.del||[])].forEach(x=>{if(!dl.has(x.id)||dl.get(x.id)<x.at)dl.set(x.id,x.at)});
  const r={add:0,upd:0,keep:0,rm:0};
@@ -1277,6 +1326,7 @@ const H={
  undefer:d=>{const p=db.patients.find(x=>x.id===d.id);mut('已恢復提醒',()=>{if(p.defer)delete p.defer[d.k]})},
  deferLater:d=>{const p=db.patients.find(x=>x.id===d.id);mut('已延後 3 天',()=>{if(p.defer&&p.defer[d.k])p.defer[d.k].check=dOff(3)})},
  lockSet:()=>window.__lock&&window.__lock.setup(),
+ cloud:()=>cloudModal(),
  lockNow:()=>window.__lock&&window.__lock.lock(),
  arcLater:()=>{ui.arcSnooze=TODAY;save();render()},
  prevApp:()=>{const p=P(),m=prevMatch(p,db.patients).filter(q=>!(p.prev||[]).some(x=>x.id===q.id));if(m.length)prevAsk(p,m)},
@@ -1334,6 +1384,7 @@ window.__modal=modal;window.__toast=toast;
 const h=window.claude?.hot;
 h?.snapshot(()=>({ui}));
 const start=d=>{if(d&&d.ui)Object.assign(ui,d.ui);$('q').value=ui.q||'';render()};
+setTimeout(()=>{cloudStart();if(!cloudOn())cst('')},800);
 h?.ready?h.ready(start):start(h?.data??{});
 try{if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost')&&!/claude\.ai|claudeusercontent|anthropic/.test(location.hostname))navigator.serviceWorker.register('sw.js').catch(()=>{});if(navigator.storage&&navigator.storage.persist)navigator.storage.persist().catch(()=>{})}catch(e){}
 }
