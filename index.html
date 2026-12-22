@@ -553,7 +553,13 @@ const RD=[
   max:(cl,d)=>d==='CRRT'?18000:d==='SLED'?13500:d==='HD'?9000:d==='PD'?6750:cl>40?18000:cl>=20?13500:9000,
   soft:(cl,d)=>d==='CRRT'?18000:d==='SLED'?13500:d==='HD'?4500:d==='PD'?4500:cl>40?13500:cl>=20?9000:6750,
   ref:(cl,d)=>d==='CRRT'?'CRRT：Sanford EI 3.375–4.5 g q8h；間歇輸注 3.375–4.5 g q6h。Intensive Care Med 2022 Table 2：CVVH／CVVHDF LD 4 g，MD 連續輸注 12 g/24h；CVVHD LD 4 g，MD 連續輸注 16 g/24h':d==='SLED'?'SLED：Sanford 4.5 g q8h（可用 EI）。Intensive Care Med 2022（PIRRT）：4 g q8h，或 PIRRT 後補 2 g 再 4 g q12h':d==='HD'?'HD：EI 4.5 g q12h；院內肺炎 2.25 g q8h；其他適應症 2.25 g q12h（參考：透析日透析後可加 0.75 g）':d==='PD'?'CAPD：院內肺炎 2.25 g q8h；其他適應症 2.25 g q12h（EI 無資料）':cl>40?'CrCl >40：不需調整（EI 4.5 g q8h；院內肺炎 4.5 g q6h；其他 3.375 g q6h）':cl>=20?'CrCl 20–40：EI 不需調整（4.5 g q8h）；院內肺炎 3.375 g q6h；其他適應症 2.25 g q6h':'CrCl <20：EI 4.5 g q12h；院內肺炎 2.25 g q6h；其他適應症 2.25 g q8h'},
- {w:['flumarin','flomoxef','cravit','levofloxacin','fluconazole','diflucan','acyclovir','gentamicin','amikacin','cefazolin','unasyn','ampicillin','cefuroxime','ciprofloxacin','colistin','vancomycin','vanco','ertapenem','invanz','imipenem','tienam','baktar','bactrim'],chk:(cl,d,m)=>(d||cl<50)&&!/^125$|po/i.test(String(m.dose).trim()),ref:()=>'屬需依腎功能調整藥物，請確認劑量'}
+ {w:['flomoxef','flumarin'],src:'院內藥品資料，Flomoxef',gram:true,
+  chk:(cl,d)=>d==='HD'||d==='PD'||(!d&&cl<=80),
+  max:(cl,d)=>d==='HD'?2000:d==='PD'?1000:cl>80?4000:cl>=50?3000:cl>=25?2000:cl>=5?1000:500,
+  soft:(cl,d)=>d==='HD'?1000:null,
+  softNote:()=>'透析日可給 1 g（透析後）或 1 g + 透析後再加 1 g，請確認是否為透析日',
+  ref:(cl,d)=>d==='HD'?'HD：1 g（透析後），或 1 g + 透析後再加 1 g':d==='PD'?'CAPD：1 g QD':cl>80?'CrCl >80：4 g/day（q8–12h）':cl>=50?'CrCl 50–80：3 g/day（q8–12h）':cl>=25?'CrCl 25–50：2 g/day（q8–12h）':cl>=5?'CrCl 5–25：1 g QD':'CrCl <5：0.5 g QD'},
+ {w:['cravit','levofloxacin','fluconazole','diflucan','acyclovir','gentamicin','amikacin','cefazolin','unasyn','ampicillin','cefuroxime','ciprofloxacin','colistin','vancomycin','vanco','ertapenem','invanz','imipenem','tienam','baktar','bactrim'],chk:(cl,d,m)=>(d||cl<50)&&!/^125$|po/i.test(String(m.dose).trim()),ref:()=>'屬需依腎功能調整藥物，請確認劑量'}
 ];
 const GEN={targocid:'teicoplanin',mepem:'meropenem',merrem:'meropenem',tienam:'imipenem',invanz:'ertapenem',fortum:'ceftazidime',tazidime:'ceftazidime',flumarin:'flomoxef',tazocin:'piperacillin',cravit:'levofloxacin',avelox:'moxifloxacin',ciproxin:'ciprofloxacin',maxipime:'cefepime',unasyn:'ampicillin',vanco:'vancomycin',zyvox:'linezolid',cubicin:'daptomycin',tygacil:'tigecycline',rocephin:'ceftriaxone',baktar:'sulfamethoxazole',bactrim:'sulfamethoxazole',diflucan:'fluconazole',cancidas:'caspofungin',mycamine:'micafungin',zithromax:'azithromycin',klaricid:'clarithromycin',augmentin:'amoxicillin',curam:'amoxicillin',zinacef:'cefuroxime',amikin:'amikacin'};
 const names=m=>{const n=low(m.name);const g=Object.entries(GEN).filter(([b])=>n.includes(b)).map(([,v])=>v);return [n,...g]};
