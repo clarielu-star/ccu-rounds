@@ -214,6 +214,7 @@ table.flow td{padding:3px}
 table.flow input{width:100%;min-width:70px;min-height:38px;border:1px solid transparent;border-radius:6px;background:var(--bg);padding:0 8px;font-size:15px;text-align:center}
 table.flow input:focus{border-color:var(--teal)}
 table.flow input.ab{color:var(--hi);font-weight:700;background:var(--hibg)}
+pre.ho mark{background:var(--midbg);color:var(--mid);font-weight:700;border-radius:4px;padding:0 2px}
 .flow input.ab.lo{color:var(--inf);background:var(--infbg)}
 table.flow th button{border:0;background:none;color:var(--mute);min-width:28px;min-height:28px}
 details.add{margin-top:12px}
@@ -403,7 +404,7 @@ function seed(){
 
 let db;try{db=JSON.parse(localStorage.getItem(KEY))}catch(e){}
 if(!db||!Array.isArray(db.patients))db=seed();
-db.patients.forEach(p=>{migSlab(p);if(!Array.isArray(p.exam))p.exam=[];p.echo=arrify(p.echo);p.cag=arrify(p.cag);if(!Array.isArray(p.sbarLog))p.sbarLog=p.sbar?[{date:'',text:p.sbar}]:[];if(Array.isArray(p.dev)&&!p.dev.some(x=>/^pd\b/i.test(x.t))){const i=p.dev.findIndex(x=>/cvvh/i.test(x.t));p.dev.splice(i>=0?i+1:p.dev.length,0,{t:'PD',on:false,note:''})}});
+db.patients.forEach(p=>{migSlab(p);if(!Array.isArray(p.exam))p.exam=[];['nurseLog','orderLog'].forEach(k=>{if(!Array.isArray(p[k]))p[k]=[]});p.echo=arrify(p.echo);p.cag=arrify(p.cag);if(!Array.isArray(p.sbarLog))p.sbarLog=p.sbar?[{date:'',text:p.sbar}]:[];if(Array.isArray(p.dev)&&!p.dev.some(x=>/^pd\b/i.test(x.t))){const i=p.dev.findIndex(x=>/cvvh/i.test(x.t));p.dev.splice(i>=0?i+1:p.dev.length,0,{t:'PD',on:false,note:''})}});
 if(db.opts&&Array.isArray(db.opts.dr)&&db.opts.dr.includes('陳○○')&&db.opts.dr.includes('何○○')&&db.opts.dr.includes('姚○○')&&!db.dupFix1){const i=db.opts.dr.indexOf('陳○○');db.opts.dr.splice(i,1,'陳○○（家）','陳○○（智）');db.dupFix1=true;try{localStorage.setItem(KEY,JSON.stringify(db))}catch(e){}}
 if(!db.staffMasked){db.patients.forEach(maskP);db.opts=db.opts||{};db.opts.dr=[...new Set((db.opts.dr||[]).map(maskStaff))];db.staffMasked=true;db.masked=true;try{localStorage.setItem(KEY,JSON.stringify(db))}catch(e){}}
 if(!db.masked){db.patients.forEach(maskP);db.masked=true;try{localStorage.setItem(KEY,JSON.stringify(db))}catch(e){}}
@@ -637,6 +638,7 @@ function alerts(p,c){
   if(!L||days(L.date)>win){if(dy>=st)add('mid','TDM',`${m.name} 使用中，${L?'最近一次 '+md(L.date)+'（'+L.level+'）':'尚無 TDM'}：${msg}。`)}
   else{const v=num(L.level);if(v!=null&&((lo!=null&&v<lo)||(hi!=null&&v>hi)))add(k==='dig'&&v>2?'high':'mid','TDM',`${lb} 濃度 ${L.level}（${md(L.date)}）${lo!=null&&v<lo?'偏低':'偏高'}：評估調整劑量。`);
    if(k==='vanco'&&!d){const cr0=series(p,'cr').filter(r=>r.d<=L.date).pop(),cr1=last(p,'cr');if(cr0&&cr1&&cr1.d>L.date&&cr1.v-cr0.v>=.3)add('mid','TDM',`Vancomycin：TDM 後 SCR ${cr0.v} → ${cr1.v}，建議重測濃度。`)}}}
+ {abxStops(p).filter(o=>o.k==='stop').forEach(o=>add('mid','抗生素',`醫囑（${md(o.d)}）提到 ${o.named?o.m.name:'抗生素'} 停用／不續，但抗生素清單仍為使用中：「${o.l.trim().slice(0,60)}」`))}
  /* PPI 健保給付：≥2 種抗凝／抗血小板，或 6 個月內胃鏡報告 */
  {const ppi=actAll(p).filter(m=>/prazole|pantoloc|nexium|losec|takepron|pariet|dexilant|vonoprazan|takecab/i.test(m.name));
   if(ppi.length){const at=[...new Map(actAll(p).filter(m=>clsOf(m)==='抗凝／抗血小板'&&!/alteplase|actilyse|tenecteplase/i.test(m.name)).map(m=>[low(m.name).split(/[\s(]/)[0],m])).values()];
@@ -709,6 +711,16 @@ function parseSbar(t){const sec={S:[],B:[],A:[],R:[]};let cur=null;
  return {hx,adx,R:sec.R.map(x=>x.trim()).filter(Boolean)}}
 const shortDx=s=>{let x=String(s||'').split(/\s+s\/p\s+|\s*-?>\s*|[；;]|\s{2,}-/i)[0].replace(/[，,\s]+$/,'').replace(/\s*\([^)]*\)\s*$/,'').trim();return x.length>90?x.slice(0,88)+'…':x};
 const logOf=p=>(Array.isArray(p.sbarLog)?p.sbarLog:[]).slice().sort((a,b)=>String(a.date).localeCompare(String(b.date)));
+const LGK={ns:['nurseLog','護理交班'],od:['orderLog','醫囑（非藥囑說明）']};
+const lgOf=(p,k)=>(Array.isArray(p[k])?p[k]:[]).slice().sort((a,b)=>String(a.date).localeCompare(String(b.date)));
+const NKW=/(發燒|發熱|fever|febrile|hypotension|低血壓|hypertension|bradycardia|心搏過緩|tachycardia|心跳快|hypoglycemia|低血糖|hyperglycemia|高血糖|tarry\s*stool|melena|黑便|血便|hematochezia|bleeding|出血|desaturation|desat|apnea|seizure|抽搐|躁動|agitation|delirium|譫妄|confus\w*|嘔吐|vomit\w*|diarrhea|腹瀉|rash|皮疹|itch\w*|搔癢|過敏|allerg\w*|oliguria|尿少|無尿|anuria|疼痛|chest\s*pain|胸痛|跌倒|\bfall\b|self[-\s]?extubation|自拔|拔管|\bAF\b|\bVT\b|\bVF\b|\bCPR\b|arrest|休克|shock|呼吸喘|dyspnea|SpO2\s*\d+%?)/gi;
+const hlNs=t=>esc(t).replace(NKW,m=>`<mark>${m}</mark>`);
+function abxStops(p){const E=lgOf(p,'orderLog').filter(x=>x.date>=ymd(new Date(Date.now()-864e5)));if(!E.length)return [];const lines=E.flatMap(x=>String(x.text).split(/\r?\n/).map(l=>({d:x.date,l})));const out=[];
+ p.abx.forEach((m,i)=>{if(!isAct(m))return;const tk=hTok(m.name);if(!tk.size)return;
+  for(const {d,l} of lines){const lt=hTok(l);const named=[...tk].some(w=>lt.has(w));const gen=/abx|antibiotic|抗生素/i.test(l);if(!named&&!gen)continue;
+   if(/跳停|不續|停用|停止|停藥|\bd\s*\/\s*c\b|\bdc\b|discontinu|\bstop/i.test(l)){out.push({i,m,d,l,k:'stop',named});break}
+   if(named&&/until|use\s*to|用到|使用至|用至|共\s*\d+\s*天|x\s*\d+\s*d/i.test(l)){out.push({i,m,d,l,k:'until',named});break}}});
+ return out.filter(o=>o.named||!out.some(x=>x.named))}
 function sbarOf(p){const L=logOf(p);const last=L[L.length-1];const r=parseSbar(last?last.text:p.sbar);if(!r.hx.length){for(let i=L.length-2;i>=0;i--){const h=parseSbar(L[i].text).hx;if(h.length){r.hx=h;r.hxFrom=L[i].date;break}}}r.date=last?last.date:'';return r}
 const sbarDate=p=>{const L=logOf(p);return L.length?L[L.length-1].date:''};
 function mainDx(p){const a=sbarOf(p).adx[0];return a?shortDx(a.text):(p.dx.filter(c=>c.on).slice(0,3).map(c=>c.t).join('、')||'')}
@@ -774,7 +786,7 @@ function renderTdm(){const X=rowsAct();const L=[];const TD=[['vanco','Vancomycin
  $('main').innerHTML=`<div class="dh"><div><div class="eyebrow">TDM 追蹤</div><h2>${L.length} 位需追蹤濃度</h2><p>Vancomycin（IV）、Valproate、Digoxin。濃度請在病人的「抗生素 · 培養 · TDM」分頁新增。</p></div></div>
  ${L.length?`<table class="stack"><thead><tr><th>床位</th><th>藥品</th><th>使用天數</th><th>最近濃度</th><th>目標</th><th>狀態</th></tr></thead><tbody>${L.map(r=>`<tr><td data-l="床位"><button class="btn sm" data-act="sel" data-id="${esc(r.o.p.id)}">${esc(r.o.p.bed)} ${esc(r.o.p.name)}</button></td><td data-l="藥品"><b>${esc(r.m.name)}</b> ${esc(r.m.dose)} ${esc(r.m.freq)}</td><td data-l="使用天數">D${(days(r.m.start)??0)+1}</td><td data-l="最近濃度">${r.L0?esc(r.L0.level)+'（'+esc(md(r.L0.date))+'）':'尚無'}</td><td data-l="目標">${r.rg}</td><td data-l="狀態">${r.al&&!r.o.p.ack[r.al.t]?`<span class="pill m">${esc(r.al.t.split('：').pop())}</span>`:'<span class="pill t">追蹤中</span>'}</td></tr>`).join('')}</tbody></table>`:'<p class="empty">目前沒有需要 TDM 的藥品</p>'}`}
 /* ---- patient ---- */
-const TABS=[['base','基本資料 · 腎功能'],['sbar','SBAR'],['notes','藥師紀錄 · 摘要'],['flow','每日紀錄'],['meds','用藥 · HomeMed'],['abx','抗生素 · 培養 · TDM'],['echo','Echo · CAG · 檢查']];
+const TABS=[['base','基本資料 · 腎功能'],['sbar','交班紀錄'],['notes','藥師紀錄 · 摘要'],['flow','每日紀錄'],['meds','用藥 · HomeMed'],['abx','抗生素 · 培養 · TDM'],['echo','Echo · CAG · 檢查']];
 function renderP(){
  const p=P();if(!p){ui.page='dash';return renderDash()}
  const c=calc(p),al=alerts(p,c),x=pend(p,al);
@@ -785,6 +797,12 @@ function renderP(){
  if(ui.tab==='flow')drawVitals();
 }
 function chipRow(p,key){return `<div class="chips">${p[key].map((ch,i)=>`<span class="chipw${ch.on?' on':''}"><button data-act="chip" data-k="${key}" data-i="${i}" aria-pressed="${ch.on}">${esc(ch.t)}</button>${ch.on?`<input data-cn="${key}" data-i="${i}" value="${esc(ch.note)}" placeholder="備註" aria-label="${esc(ch.t)} 備註">`:''}${!DEV.includes(ch.t)&&!DX.includes(ch.t)?`<button class="x" data-act="chipDel" data-k="${key}" data-i="${i}" aria-label="移除">×</button>`:''}</span>`).join('')}<button class="btn sm" data-act="chipAdd" data-k="${key}">＋ 其他</button></div>`}
+function lgSide(p,sg){const k=LGK[sg][0],L=lgOf(p,k),td=L.find(x=>x.date===TODAY);
+ if(sg==='ns')return `<div class="ch"><h3>重點標示</h3></div>${td?`<pre class="ho">${hlNs(td.text)}</pre>`:'<p class="sub">貼上今日護理交班後，發燒、低血壓、低血糖、出血、黑便等字會自動標色。</p>'}`;
+ const st=abxStops(p);return `<div class="ch"><h3>抗生素相關醫囑</h3><span class="pill ${st.some(x=>x.k==='stop')?'m':'t'}">${st.length} 項</span></div>${st.length?st.map(o=>`<div class="note" style="border:1px solid var(--line);border-radius:12px;padding:10px;margin:0 0 8px"><b>${esc(o.m.name)}</b> ${o.k==='stop'?'<span class="pill m">醫囑提到停用</span>':'<span class="pill">預計停藥日</span>'}${o.named?'':' <span class="sub">（醫囑只寫「抗生素」，請確認是哪一個）</span>'}<div class="sub" style="margin:4px 0">${esc(md(o.d))}：${esc(o.l.trim())}</div>${o.k==='stop'?`<button class="btn sm pri" data-act="stop" data-k="abx" data-i="${o.i}">抗生素清單設為今日停</button>`:''}</div>`).join(''):'<p class="sub">昨今兩天的醫囑沒有看到抗生素跳停、不續或使用天數的說明。</p>'}<p class="note">會比對使用中抗生素的藥名與「跳停、不續、停用、D/C、stop、until、用到」等字。</p>`}
+function lgView(p,sg){const [k,nm]=LGK[sg],L=lgOf(p,k),td=L.find(x=>x.date===TODAY),prev=L.filter(x=>x.date!==TODAY).reverse();
+ return `<div class="grid"><div class="card"><div class="ch"><h3>今日${nm} · ${md(TODAY)}</h3><span id="lgSt" class="pill ${td?'t':'m'}">${td?'今日已更新':'今日尚未更新'}</span></div><textarea class="big" id="lgToday" data-lg="${k}" aria-label="今日${nm}" style="min-height:320px" placeholder="${sg==='ns'?'貼上今天的護理交班紀錄':'貼上今天的非藥囑醫囑或說明，例如：NPO、activity、抗生素跳停不續、預計檢查'}">${esc(td?td.text:'')}</textarea><p class="note">自動儲存，每天一筆。貼上前請刪除病人與醫護人員全名。</p></div><div class="card" id="lgSide">${lgSide(p,sg)}</div></div>
+ <div class="card"><div class="ch"><h3>歷史${nm}</h3><span class="pill">${prev.length} 筆</span></div>${prev.length?prev.map(x=>`<details class="hist"><summary><b>${x.date?esc(md(x.date)):'—'}</b> <span class="sub">${esc(String(x.text).slice(0,40))}</span></summary><pre class="ho">${sg==='ns'?hlNs(x.text):esc(x.text)}</pre><div class="fbar"><button class="btn sm" data-act="lgCopy" data-lg="${k}" data-d="${esc(x.date)}">複製到今日再修改</button><button class="btn sm warn" data-act="lgDel" data-lg="${k}" data-d="${esc(x.date)}">刪除這筆</button></div></details>`).join(''):'<p class="sub">尚無歷史紀錄。</p>'}</div>`}
 const V={
  base:(p,c,al)=>{const cs=chads(p,c);return `<div class="grid">
  <div class="card"><div class="ch"><h3>腎功能</h3></div>${dialBox(p,c)}
@@ -809,7 +827,10 @@ const V={
  meds:p=>`${clsBoard(p)||'<div class="card"><div class="ch"><h3>用藥</h3><button class="btn pri" data-act="rx">從截圖匯入用藥</button></div><p class="sub">貼上醫令系統截圖，自動讀出藥品並依藥理分類。</p></div>'}<div class="card">${table('meds',p)}</div><div class="card"><div class="ch" style="margin:0 0 6px"><span class="sub">HomeMed 可貼門診處方、藥袋或雲端藥歷截圖自動讀取</span><button class="btn sm pri" data-act="rxHome">從截圖匯入 HomeMed</button></div>${table('home',p)}</div>`,
  abx:p=>`<div class="card"><div class="ch" style="margin:0"><span class="sub">抗生素可從截圖自動匯入（依「抗」標記與藥名判斷）</span><button class="btn sm pri" data-act="rx">從截圖匯入</button></div></div><div class="card">${table('abx',p)}</div><div class="grid"><div class="card">${table('cx',p)}</div><div class="card">${table('tdm',p)}</div></div>`,
  echo:p=>`<div class="card">${table('echo',p)}</div><div class="card">${table('cag',p)}</div><div class="card">${table('exam',p)}</div>`,
- sbar:p=>{const L=logOf(p),td=L.find(x=>x.date===TODAY);const prev=L.filter(x=>x.date!==TODAY).reverse();return `<div class="grid"><div class="card"><div class="ch"><h3>今日交班 · ${md(TODAY)}</h3><span id="sbSt" class="pill ${td?'t':'m'}">${td?'今日已更新':'今日尚未更新'}</span></div><textarea class="big" id="sbarToday" aria-label="今日交班紀錄" style="min-height:380px" placeholder="貼上今天的醫師交班紀錄（S／B／A／R）。&#10;沒有 B 段時，會沿用之前的過去病史。">${esc(td?td.text:'')}</textarea><p class="note">自動儲存。每天一筆，舊的會保留在下方「歷史交班」。</p></div><div class="card" id="sbarPrev">${sbarPrev(p)}</div></div>
+ sbar:p=>{const sg=ui.sbSeg||'dr';const cnt=k=>lgOf(p,k).some(x=>x.date===TODAY)?' ✓':'';
+  const bar=`<div class="seg2" role="tablist" style="margin-bottom:12px;flex-wrap:wrap">${[['dr','醫師交班（SBAR）'+(logOf(p).some(x=>x.date===TODAY)?' ✓':'')],['ns','護理交班'+cnt('nurseLog')],['od','醫囑說明'+cnt('orderLog')]].map(([k,l])=>`<button data-act="sbSeg" data-s="${k}" aria-pressed="${sg===k}">${l}</button>`).join('')}</div>`;
+  return bar+(sg==='dr'?V.sbarDr(p):lgView(p,sg))},
+ sbarDr:p=>{const L=logOf(p),td=L.find(x=>x.date===TODAY);const prev=L.filter(x=>x.date!==TODAY).reverse();return `<div class="grid"><div class="card"><div class="ch"><h3>今日交班 · ${md(TODAY)}</h3><span id="sbSt" class="pill ${td?'t':'m'}">${td?'今日已更新':'今日尚未更新'}</span></div><textarea class="big" id="sbarToday" aria-label="今日交班紀錄" style="min-height:380px" placeholder="貼上今天的醫師交班紀錄（S／B／A／R）。&#10;沒有 B 段時，會沿用之前的過去病史。">${esc(td?td.text:'')}</textarea><p class="note">自動儲存。每天一筆，舊的會保留在下方「歷史交班」。</p></div><div class="card" id="sbarPrev">${sbarPrev(p)}</div></div>
  <div class="card"><div class="ch"><h3>歷史交班</h3><span class="pill">${prev.length} 筆</span></div>${prev.length?prev.map(x=>{const r=parseSbar(x.text);return `<details class="hist"><summary><b>${x.date?esc(md(x.date)):'先前匯入'}</b> <span class="sub">${esc(r.adx[0]?shortDx(r.adx[0].text):x.text.slice(0,40))}</span></summary><pre class="ho">${esc(x.text)}</pre><div class="fbar"><button class="btn sm" data-act="sbarCopy" data-d="${esc(x.date)}">複製到今日再修改</button><button class="btn sm warn" data-act="sbarDel" data-d="${esc(x.date)}">刪除這筆</button></div></details>`}).join(''):'<p class="sub">尚無歷史交班。</p>'}</div>`},
  notes:p=>`<div class="card"><div class="ch"><h3>查房摘要（自動產生）</h3><button class="btn sm pri" data-act="copyHo">複製</button></div><pre class="ho">${esc(summary(p))}</pre></div><div class="card">${table('notes',p)}</div>`
 };
@@ -1092,6 +1113,9 @@ const H={
   modal('透析設定',`<p class="w note" style="margin:0">設定後以這裡為準；未設定時依「管路・支持治療」勾選的 HD／SLED／CVVH（或 ESRD）判斷。CRRT 的 Effluent 會依最新體重換算 mL/kg/h。</p>`+fields(F,{...D,mode:D.mode||(i.mode&&i.mode!=='ESRD'?i.mode:''),sched:SCH.includes(D.sched||i.sched||'')?(D.sched||i.sched||''):'',schedx:SCH.includes(D.sched||'')?'':(D.sched||'')}),f=>{const v=collect(F,f);v.sched=v.schedx||v.sched;delete v.schedx;mut(v.mode?'已更新透析設定':'已清除透析設定',()=>{p.dialysis=v.mode?v:{};for(const ch of p.dev)if(/^(hd|sled|cvvh|pd)/i.test(ch.t))ch.on=v.mode?((/cvvh/i.test(ch.t)&&/cvvh/i.test(v.mode))||(/sled/i.test(ch.t)&&v.mode==='SLED')||(/^hd/i.test(ch.t)&&v.mode==='HD')||(/^pd/i.test(ch.t)&&v.mode==='PD')):false})})},
  flowAdd:()=>modal('新增每日紀錄欄位',`<p class="w note" style="margin:0">新增的欄位會出現在所有病人的每日紀錄表。可填正常範圍，超出時會標紅。</p><label class="w">欄位名稱<input name="l" placeholder="例：Lactate、Albumin、CVP、Vasopressor"></label><label>正常下限（可空白）<input name="lo" inputmode="decimal"></label><label>正常上限（可空白）<input name="hi" inputmode="decimal"></label>`,f=>{const l=f.elements.l.value.trim();if(!l){toast('請填欄位名稱',false);return false}mut(`已新增欄位「${l}」`,()=>{db.opts=db.opts||{};db.opts.flowx=db.opts.flowx||[];db.opts.flowx.push({k:'x'+Date.now().toString(36),l,lo:f.elements.lo.value.trim(),hi:f.elements.hi.value.trim()})})},'新增'),
  flowDel:d=>{const x=((db.opts||{}).flowx||[]).find(y=>y.k===d.k);if(!x)return;modal('刪除欄位',`<p class="w">刪除「${esc(x.l)}」欄位？所有病人在這個欄位的資料也會一併刪除（可按「復原」救回）。</p>`,()=>mut(`已刪除欄位「${x.l}」`,()=>{db.opts.flowx=db.opts.flowx.filter(y=>y.k!==d.k);for(const p of db.patients)if(p.flow&&p.flow.v)delete p.flow.v[d.k]}),'刪除')},
+ sbSeg:d=>{ui.sbSeg=d.s;save();render()},
+ lgCopy:d=>{const p=P(),x=lgOf(p,d.lg).find(y=>y.date===d.d);if(!x)return;mut('已複製到今日',()=>{p[d.lg]=(p[d.lg]||[]).filter(y=>y.date!==TODAY);p[d.lg].push({date:TODAY,text:x.text})})},
+ lgDel:d=>{const p=P();mut('已刪除這筆',()=>{p[d.lg]=(p[d.lg]||[]).filter(y=>y.date!==d.d)})},
  sbarCopy:d=>{const p=P(),x=logOf(p).find(y=>y.date===d.d);if(!x)return;mut('已複製到今日交班',()=>{p.sbarLog=p.sbarLog.filter(y=>y.date!==TODAY);p.sbarLog.push({date:TODAY,text:x.text});p.sbar=x.text})},
  sbarDel:d=>{const p=P();mut('已刪除這筆交班',()=>{p.sbarLog=p.sbarLog.filter(y=>y.date!==d.d);const L=logOf(p);p.sbar=L.length?L[L.length-1].text:''})},
  dxf:d=>{ui.dxf=ui.dxf===d.d&&ui.page==='list'?'':d.d;ui.page='list';ui.view='active';save();render();scrollTo(0,0)},
@@ -1113,6 +1137,7 @@ let tq;
 document.addEventListener('input',e=>{const t=e.target,p=P();
  if(t.id==='q'){ui.q=t.value;if(ui.page!=='list'){ui.page='list';renderSide()}renderList();return}
  if(!p)return;
+ if(t.id==='lgToday'){const k=t.dataset.lg;clearTimeout(tq);tq=setTimeout(()=>{const v=t.value;p[k]=(p[k]||[]).filter(x=>x.date!==TODAY);if(v.trim())p[k].push({date:TODAY,text:v});save();const sd=$('lgSide');if(sd)sd.innerHTML=lgSide(p,ui.sbSeg);const st=$('lgSt');if(st){st.className='pill '+(v.trim()?'t':'m');st.textContent=v.trim()?'今日已更新':'今日尚未更新'}},500);return}
  if(t.id==='sbarToday'){clearTimeout(tq);tq=setTimeout(()=>{const v=t.value;p.sbarLog=(p.sbarLog||[]).filter(x=>x.date!==TODAY);if(v.trim())p.sbarLog.push({date:TODAY,text:v});const L=logOf(p);p.sbar=L.length?L[L.length-1].text:'';save();const pv=$('sbarPrev');if(pv)pv.innerHTML=sbarPrev(p);const st=$('sbSt');if(st){const ok=!!v.trim();st.textContent=ok?'今日已更新':'今日尚未更新';st.className='pill '+(ok?'t':'m')}renderSide()},500)}
  if(t.dataset.cn){p[t.dataset.cn][+t.dataset.i].note=t.value;save()}
  if(t.dataset.fk){const k=t.dataset.fk;p.flow.v[k]=p.flow.v[k]||{};if(t.value.trim())p.flow.v[k][t.dataset.d]=t.value.trim();else delete p.flow.v[k][t.dataset.d];t.classList.toggle('ab',abn(k,t.value));clearTimeout(tq);tq=setTimeout(()=>{save();renderSide();if(k==='hr'||k==='bp')drawVitals()},500)}
