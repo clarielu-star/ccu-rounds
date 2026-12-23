@@ -383,14 +383,17 @@ const f0=(v,n=0)=>v==null||!isFinite(v)?'—':(+v).toFixed(n);
 const num=v=>{const x=parseFloat(v);return isFinite(x)?x:null};
 
 const BEDS=['CCU-01','CCU-02','CCU-03','CCU-05','CCU-06','CCU-07','CCU-08','CCU-09','CCU-10','CCU-11','CCU-12','CCU-13','CCU-15','CCU-16','CCU-17','CCU-18','CCU-19','CCU-20','CCU-21','CCU-22'];
-const DEV=['VA-ECMO','VV-ECMO','IABP','Pacemaker','ICD','TTM','Endo','Tracheo（氣切）','CVC','A-line','Chest tube','NG','ND','NJ','Foley'];
+const DEV=['VA-ECMO','VV-ECMO','IABP','Pacemaker','ICD','TTM（溫控）','Endo','Tracheo（氣切）','CVC','A-line','Chest tube','NG','ND','NJ','Foley'];
 const DEVRE=/ecmo|iabp|impella|lvad|pacemaker|pacing|\bicd\b|crt|ttm|ventilator|bipap|hfnc/i;const isDevice=t=>DEVRE.test(t);
 const DIALRE=/^(hd|sled|cvvh|cvvhd|cvvhdf|crrt|pd|capd|apd)\b/i;
 function devMig(p){if(!Array.isArray(p.dev))return;
  const on=p.dev.find(c=>c.on&&DIALRE.test(c.t));
  if(on&&!(p.dialysis&&p.dialysis.mode)){const t=on.t,mode=/cvvh|crrt/i.test(t)?'CVVH':/sled/i.test(t)?'SLED':/^hd/i.test(t)?'HD':'PD';const m=(t+' '+(on.note||'')).match(/\b(\d{3,4})\b/);p.dialysis=Object.assign({},p.dialysis||{},{mode,sched:m&&mode!=='CVVH'&&mode!=='PD'?'W'+m[1]:((p.dialysis||{}).sched||'')})}
  p.dev=p.dev.filter(c=>!DIALRE.test(c.t));
- p.dev.forEach(c=>{if(/^tracheo$/i.test(c.t))c.t='Tracheo（氣切）'});
+ p.dev.forEach(c=>{if(/^tracheo$/i.test(c.t))c.t='Tracheo（氣切）';if(/^ttm$/i.test(c.t))c.t='TTM（溫控）'});
+ /* 自訂項目若是「內建名稱＋日期」（如 Endo 12/15），併回內建項目 */
+ DEV.forEach(t=>{if(!p.dev.some(x=>x.t===t))p.dev.push({t,on:false,note:''})});
+ p.dev=p.dev.filter(c=>{if(DEV.includes(c.t))return true;const k=DEV.find(t=>{const b=t.replace(/（.*）/,'');return new RegExp('^'+b.replace(/[.*+?^${}()|[\]\\-]/g,'\\$&')+'\\s+\\S','i').test(c.t)});if(!k)return true;const rest=c.t.replace(/^\S+\s+/,'').trim();let base=p.dev.find(x=>x.t===k);if(!base){base={t:k,on:false,note:''};p.dev.push(base)}if(c.on||!base.on){base.on=base.on||c.on;base.note=[base.note,rest,c.note].filter(Boolean).join(' ').trim()}return false});
  const by=new Map(p.dev.map(c=>[c.t,c]));const base=DEV.map(t=>by.get(t)||{t,on:false,note:''});const extra=p.dev.filter(c=>!DEV.includes(c.t));p.dev=[...base,...extra]};
 const DX=['NSTEMI','STEMI','HFrEF','HFpEF','A-Fib','CAD','HTN','高血脂','DM','Stroke/TIA','CKD','ESRD','Cardiogenic shock','OHCA / IHCA','AVB','SSS, TPM','GERD','血便','UTI','血尿','COPD','Asthma','PAOD','BPH','抽菸/酗酒','Dementia'];
 const FLOW=[['uo','U/O'],['io','I/O'],['stool','Stool'],['cr','SCR',null,1.3],['hb','Hb',11.1,17],['plt','PLT',130,400],['crp','CRP',null,1],['inr','INR',0.9,1.2],['ca','Ca',8.6,10.3],['p','P',2.7,4.5],['na','Na',135,147],['k','K',3.5,4.9],['mg','Mg',1.6,2.6],['bs','BS 血糖',70,180],['alt','ALT',null,40],['ast','AST',null,40],['t','T',36.5,37.95],['hr','HR',50,110],['bp','BP'],['bw','BW 體重（每週）']];
