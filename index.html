@@ -1271,7 +1271,7 @@ async function saveFile(name,blob){let ok=false;
  if(!ok){try{const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},2000);ok=true}catch(e){}}
  return ok}
 /* ===== 轉出病人封存 ===== */
-const ARC_KEEP=6;
+const ARC_KEEP=3;
 const ymOf=d=>String(d||'').slice(0,7);
 function prevMonth(){const d=new Date(TODAY+'T00:00');d.setDate(1);d.setMonth(d.getMonth()-1);return ymd(d).slice(0,7)}
 function firstWorkday(ym){const d=new Date(ym+'-01T00:00');while(d.getDay()===0||d.getDay()===6)d.setDate(d.getDate()+1);return ymd(d)}
@@ -1323,7 +1323,7 @@ function arcModal(){const pm=prevMonth(),yr=pm.slice(0,4),pg=(db.arcPurged||{})[
   toast(`已匯出 ${r.all.length} 位轉出病人`,true);
   const cut=(()=>{const d=new Date(TODAY+'T00:00');d.setMonth(d.getMonth()-ARC_KEEP);return ymd(d)})();
   const old=r.mine.filter(p=>p.discharge&&p.discharge<=cut);
-  if(old.length)setTimeout(()=>modal('移出較舊的轉出病人',`<p class="w">有 ${old.length} 位病人轉出已超過 ${ARC_KEEP} 個月（${esc(cut)} 以前），資料已包含在剛匯出的檔案中。要從 App 移出以節省空間嗎？</p><p class="note">${old.map(p=>esc(p.bed+' '+p.name+'（'+md(p.discharge)+'）')).join('、')}</p><p class="note">之後再轉入時，可在新病人的「前次住院」選擇封存檔帶入。</p>`,()=>mut(`已移出 ${old.length} 位`,()=>{const ids=new Set(old.map(p=>p.id));db.patients=db.patients.filter(p=>!ids.has(p.id));db.arcPurged=db.arcPurged||{};old.forEach(p=>{const y=String(p.discharge).slice(0,4);db.arcPurged[y]=(db.arcPurged[y]||0)+1})}),'移出'),400)},'匯出')}
+  if(old.length)setTimeout(()=>modal('移出較舊的轉出病人',`<p class="w">有 ${old.length} 位病人轉出已超過 ${ARC_KEEP} 個月（${esc(cut)} 以前），資料已包含在剛匯出的檔案中。要從 App 移出以節省空間嗎？</p><p class="note">${old.map(p=>esc(p.bed+' '+p.name+'（'+md(p.discharge)+'）')).join('、')}</p><p class="note">之後再轉入時，可在新病人的「前次住院」選擇封存檔帶入。</p><div class="w" style="background:var(--midbg);border-radius:12px;padding:10px 12px;margin-top:6px"><b>移出前請確認備份：</b><label style="flex-direction:row;gap:8px;align-items:flex-start;margin-top:6px"><input type="checkbox" name="c1" style="width:auto;min-height:0;margin-top:3px"><span>剛下載的 CCU轉出病人_${esc(String(old[0].discharge).slice(0,4))}.xlsx 和 .json 已存到安全的地方（例如工作 OneDrive），並確認檔案打得開</span></label><label style="flex-direction:row;gap:8px;align-items:flex-start;margin-top:6px"><input type="checkbox" name="c2" style="width:auto;min-height:0;margin-top:3px"><span>了解移出後只能從封存檔讀回，App 裡不會再有這些病人</span></label></div>`,f=>{if(!f.elements.c1.checked||!f.elements.c2.checked){toast('請先確認備份並勾選兩個項目',false);return false}return mut(`已移出 ${old.length} 位`,()=>{const ids=new Set(old.map(p=>p.id));db.patients=db.patients.filter(p=>!ids.has(p.id));db.arcPurged=db.arcPurged||{};old.forEach(p=>{const y=String(p.discharge).slice(0,4);db.arcPurged[y]=(db.arcPurged[y]||0)+1})})},'確認移出'),400)},'匯出')}
 /* ===== 再次轉入：帶入前次資料 ===== */
 const sn=n=>String(n||'').trim().charAt(0);
 function prevMatch(p,pool){return pool.filter(q=>q.id!==p.id&&q.status!=='active'&&q.chart&&p.chart&&String(q.chart).slice(-4)===String(p.chart).slice(-4)&&sn(q.name)===sn(p.name)&&(!p.birth||!q.birth||p.birth===q.birth)).sort((a,b)=>String(b.discharge).localeCompare(String(a.discharge)))}
