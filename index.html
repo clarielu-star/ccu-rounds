@@ -266,6 +266,13 @@ input[data-dl]{background-image:linear-gradient(45deg,transparent 50%,var(--mute
 .chipw.on.dvc{background:var(--infbg);border-color:var(--inf)}.chipw.on.dvc button{color:var(--inf)}.chipw.on.dvc input{border-left-color:color-mix(in srgb,var(--inf) 40%,transparent);color:var(--inf)}
 .dv.dvc{background:var(--infbg);border-color:var(--inf);color:var(--inf)}
 .lgd{display:inline-block;width:12px;height:12px;border-radius:4px;vertical-align:-1px;margin-right:4px;border:1.5px solid}.lgd.dvc{background:var(--infbg);border-color:var(--inf)}.lgd.tub{background:var(--on);border-color:light-dark(#c9a400,#e0c040)}
+.cls2{display:grid;gap:0}
+.cls2 .cr{display:grid;grid-template-columns:175px 1fr;gap:10px;align-items:start;padding:8px 0;border-bottom:1px solid var(--line)}.cls2 .cr:last-child{border-bottom:0}
+.cls2 .cr>b{font-size:14px;color:var(--navy);padding-top:3px;display:flex;gap:6px;align-items:center}.cls2 .cr>b small{background:var(--tealbg);color:var(--teal);border-radius:999px;padding:0 7px;font-size:12px}
+.cls2 .cd{display:flex;flex-wrap:wrap;gap:6px}
+.cls2 .dc{display:inline-flex;align-items:baseline;gap:6px;background:var(--chip);border:1px solid var(--line);border-radius:999px;padding:3px 11px;font-size:14px;font-weight:600;color:var(--ink);max-width:100%}
+.cls2 .dc small{font-weight:500;font-size:12px;color:var(--mute);white-space:nowrap}
+@container (max-width:560px){.cls2 .cr{grid-template-columns:1fr;gap:4px}}
 pre.ho mark{background:var(--midbg);color:var(--mid);font-weight:700;border-radius:4px;padding:0 2px}
 .flow input.ab.lo{color:var(--inf);background:var(--infbg)}
 table.flow th button{border:0;background:none;color:var(--mute);min-width:28px;min-height:28px}
@@ -808,6 +815,7 @@ function recCard(p){const R=(p.recs||[]).slice().sort((a,b)=>String(b.date).loca
  <form data-rec="${esc(p.id)}" style="margin-top:10px"><div class="fg" style="grid-template-columns:repeat(auto-fit,minmax(160px,1fr))"><label>類別<select name="cat">${RCAT.map(c=>`<option>${c}</option>`).join('')}</select></label><label style="grid-column:span 3">建議內容<input name="text" placeholder="例：CrCl 25，建議 Tazocin 改 2.25 g q6h"></label><div class="w" style="display:flex;justify-content:flex-end"><button class="btn sm pri">新增建議</button></div></div></form>
  ${hs.length?`<details class="hist" style="margin-top:10px"><summary class="sub">已處理／已拒絕（${hs.length}）　接受 ${hs.filter(r=>r.st==='done').length} · 拒絕 ${hs.filter(r=>r.st==='rej').length}</summary><ul class="al">${hs.map(r=>recItem(p,r,true)).join('')}</ul></details>`:''}
  <p class="note">新增的建議會出現在「今日總覽」，處理後按「已處理」「已拒絕」，或「晚點再處理」選日期再提醒。</p></div>`}
+function shortDrug(n){let t=String(n||'').replace(/[（(][^)）]*[)）]/g,' ').replace(/^[.\s]+/,'');t=t.replace(/\s*[\d.]+\s*(mg|mcg|μg|g|ml|mL|iu|IU|units?|%|meq|mEq)\b.*$/i,'').replace(/\s+(inj|injection|tab|tablets?|cap|capsules?|amp|vial|bot|f\.?c\.?)\.?(\s.*)?$/i,'').replace(/\s+/g,' ').trim();return t||String(n)}
 function todoCard(p){const T=(p.todo||[]).slice().sort((a,b)=>(a.done-b.done)||String(a.date).localeCompare(String(b.date)));const D=Object.entries(p.defer||{});
  const q=[['明天',dOff(1)],['後天',dOff(2)],['3 天後',dOff(3)],...[1,3,5].map(w=>{const x=nextWd(w);return [(new Date(x+'T00:00')-new Date(TODAY+'T00:00'))/864e5<=7-new Date(TODAY+'T00:00').getDay()?'週'+WD[w]:'下週'+WD[w],x]})].filter((v,i,a)=>a.findIndex(z=>z[1]===v[1])===i).sort((a,b)=>a[1].localeCompare(b[1]));
  return `<div class="card" id="todoC"><div class="ch"><h3>📌 追蹤註記</h3><span class="pill ${T.some(t=>!t.done&&t.date<=TODAY)?'m':''}">${T.filter(t=>!t.done).length} 項待追蹤</span></div>
@@ -1135,7 +1143,7 @@ const CK=[
 function clsOf(m){if(m.cls&&CLS.includes(m.cls))return m.cls;const n=' '+low(m.name)+' ';if(/inhl|inh/i.test(m.route||'')&&!/insulin/.test(n))return '呼吸';for(const [c,ws] of CK)if(ws.some(w=>n.includes(w)))return c;return '其他'}
 function clsBoard(p){const all=[...p.abx.filter(isAct).map(m=>({...m,cls:'抗感染'})),...p.meds.filter(isAct)];const g={};all.forEach(m=>{const c=clsOf(m);(g[c]=g[c]||[]).push(m)});
  const keys=CLS.filter(c=>g[c]);if(!keys.length)return '';
- return `<div class="card"><div class="ch"><h3>依藥理分類（使用中 ${all.length} 項）</h3><button class="btn pri" data-act="rx">從截圖匯入用藥</button></div><div class="cls">${keys.map(c=>`<div><b>${esc(c)} <span class="pill">${g[c].length}</span></b><ul>${g[c].map(m=>`<li>${esc(m.name)} <span>${esc([m.dose,m.route,m.freq].filter(Boolean).join(' '))}</span></li>`).join('')}</ul></div>`).join('')}</div></div>`}
+ return `<div class="card"><div class="ch"><h3>依藥理分類（使用中 ${all.length} 項）</h3><button class="btn pri" data-act="rx">從截圖匯入用藥</button></div><div class="cls2">${keys.map(c=>`<div class="cr"><b>${esc(c)}<small>${g[c].length}</small></b><span class="cd">${g[c].map(m=>`<span class="dc" title="${esc(m.name+' '+[m.dose,m.route,m.freq].filter(Boolean).join(' '))}">${esc(shortDrug(m.name))}<small>${esc([m.dose,m.route,m.freq].filter(Boolean).join(' '))}</small></span>`).join('')}</span></div>`).join('')}</div></div>`}
 
 /* ---- 截圖匯入 ---- */
 const RT=/^(IVD|IVP|IVF|IVA|IV|PO|SC|IM|OU|OD|OS|AU|INHL|INH|NG|TOP|EXT|SL|PR|TD|IT|IA|NEB)$/;
