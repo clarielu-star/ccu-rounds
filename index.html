@@ -263,6 +263,9 @@ table.flow input.ab{color:var(--hi);font-weight:700;background:var(--hibg)}
 #pick button small{color:var(--mute)}
 #pick button:hover,#pick button.on{background:var(--tealbg)}
 input[data-dl]{background-image:linear-gradient(45deg,transparent 50%,var(--mute) 50%),linear-gradient(135deg,var(--mute) 50%,transparent 50%);background-position:calc(100% - 16px) 52%,calc(100% - 11px) 52%;background-size:5px 5px;background-repeat:no-repeat;padding-right:28px!important}
+.chipw.on.dvc{background:var(--infbg);border-color:var(--inf)}.chipw.on.dvc button{color:var(--inf)}.chipw.on.dvc input{border-left-color:color-mix(in srgb,var(--inf) 40%,transparent);color:var(--inf)}
+.dv.dvc{background:var(--infbg);border-color:var(--inf);color:var(--inf)}
+.lgd{display:inline-block;width:12px;height:12px;border-radius:4px;vertical-align:-1px;margin-right:4px;border:1.5px solid}.lgd.dvc{background:var(--infbg);border-color:var(--inf)}.lgd.tub{background:var(--on);border-color:light-dark(#c9a400,#e0c040)}
 pre.ho mark{background:var(--midbg);color:var(--mid);font-weight:700;border-radius:4px;padding:0 2px}
 .flow input.ab.lo{color:var(--inf);background:var(--infbg)}
 table.flow th button{border:0;background:none;color:var(--mute);min-width:28px;min-height:28px}
@@ -380,7 +383,15 @@ const f0=(v,n=0)=>v==null||!isFinite(v)?'—':(+v).toFixed(n);
 const num=v=>{const x=parseFloat(v);return isFinite(x)?x:null};
 
 const BEDS=['CCU-01','CCU-02','CCU-03','CCU-05','CCU-06','CCU-07','CCU-08','CCU-09','CCU-10','CCU-11','CCU-12','CCU-13','CCU-15','CCU-16','CCU-17','CCU-18','CCU-19','CCU-20','CCU-21','CCU-22'];
-const DEV=['VA-ECMO','VV-ECMO','IABP','NG','ND','NJ','Foley','CVC','Endo','A-line','HD','SLED','CVVH','PD','TTM','Tracheo'];
+const DEV=['VA-ECMO','VV-ECMO','IABP','Pacemaker','ICD','TTM','Endo','Tracheo（氣切）','CVC','A-line','Chest tube','NG','ND','NJ','Foley'];
+const DEVRE=/ecmo|iabp|impella|lvad|pacemaker|pacing|\bicd\b|crt|ttm|ventilator|bipap|hfnc/i;const isDevice=t=>DEVRE.test(t);
+const DIALRE=/^(hd|sled|cvvh|cvvhd|cvvhdf|crrt|pd|capd|apd)\b/i;
+function devMig(p){if(!Array.isArray(p.dev))return;
+ const on=p.dev.find(c=>c.on&&DIALRE.test(c.t));
+ if(on&&!(p.dialysis&&p.dialysis.mode)){const t=on.t,mode=/cvvh|crrt/i.test(t)?'CVVH':/sled/i.test(t)?'SLED':/^hd/i.test(t)?'HD':'PD';const m=(t+' '+(on.note||'')).match(/\b(\d{3,4})\b/);p.dialysis=Object.assign({},p.dialysis||{},{mode,sched:m&&mode!=='CVVH'&&mode!=='PD'?'W'+m[1]:((p.dialysis||{}).sched||'')})}
+ p.dev=p.dev.filter(c=>!DIALRE.test(c.t));
+ p.dev.forEach(c=>{if(/^tracheo$/i.test(c.t))c.t='Tracheo（氣切）'});
+ const by=new Map(p.dev.map(c=>[c.t,c]));const base=DEV.map(t=>by.get(t)||{t,on:false,note:''});const extra=p.dev.filter(c=>!DEV.includes(c.t));p.dev=[...base,...extra]};
 const DX=['NSTEMI','STEMI','HFrEF','HFpEF','A-Fib','CAD','HTN','高血脂','DM','Stroke/TIA','CKD','ESRD','Cardiogenic shock','OHCA / IHCA','AVB','SSS, TPM','GERD','血便','UTI','血尿','COPD','Asthma','PAOD','BPH','抽菸/酗酒','Dementia'];
 const FLOW=[['uo','U/O'],['io','I/O'],['stool','Stool'],['cr','SCR',null,1.3],['hb','Hb',11.1,17],['plt','PLT',130,400],['crp','CRP',null,1],['inr','INR',0.9,1.2],['ca','Ca',8.6,10.3],['p','P',2.7,4.5],['na','Na',135,147],['k','K',3.5,4.9],['mg','Mg',1.6,2.6],['bs','BS 血糖',70,180],['alt','ALT',null,40],['ast','AST',null,40],['t','T',36.5,37.95],['hr','HR',50,110],['bp','BP'],['bw','BW 體重（每週）']];
 const FL=Object.fromEntries(FLOW.map(r=>[r[0],r]));
@@ -401,7 +412,7 @@ function staffMap(raws){const M={},G={};const split=r=>{const s=String(r||'').tr
  return M}
 function addOpts(k,list){db.opts=db.opts||{};let cur=db.opts[k]||[];const M=staffMap(list);for(const raw of list){const v=M[String(raw||'').trim()]||maskStaff(raw);if(!v||DEPTS.includes(v))continue;const base=v.replace(/（[^）]*）$/,'');if(base!==v)cur=cur.filter(x=>x!==base);if(cur.includes(v))continue;cur.push(v)}db.opts[k]=cur;return M}
 const arrify=o=>Array.isArray(o)?o:(o&&(o.date||o.ef||o.text||o.lm||o.lad||o.lcx||o.rca)?[o]:[]);
-const maskP=p=>{p.name=maskName(p.name);p.chart=maskChart(p.chart);p.dr=maskStaff(p.dr);p.resident=maskStaff(p.resident);p.echo=arrify(p.echo);p.cag=arrify(p.cag);if(!Array.isArray(p.sbarLog))p.sbarLog=p.sbar?[{date:'',text:p.sbar}]:[];if(Array.isArray(p.dev)&&!p.dev.some(x=>/^pd\b/i.test(x.t))){const i=p.dev.findIndex(x=>/cvvh/i.test(x.t));p.dev.splice(i>=0?i+1:p.dev.length,0,{t:'PD',on:false,note:''})}if(Array.isArray(p.dev))['NJ','ND'].forEach(t=>{if(!p.dev.some(x=>x.t===t)){const i=p.dev.findIndex(x=>x.t==='NG');p.dev.splice(i>=0?i+1:p.dev.length,0,{t,on:false,note:''})}});return p};
+const maskP=p=>{devMig(p);p.name=maskName(p.name);p.chart=maskChart(p.chart);p.dr=maskStaff(p.dr);p.resident=maskStaff(p.resident);p.echo=arrify(p.echo);p.cag=arrify(p.cag);if(!Array.isArray(p.sbarLog))p.sbarLog=p.sbar?[{date:'',text:p.sbar}]:[];devMig(p);;return p};
 const RATE=[0.2,0.6,2.2,3.2,4.8,7.2,9.7,11.2,10.8,12.2];
 
 const S={
@@ -451,7 +462,7 @@ function seed(){
   abx:[{start:dd(-6),end:'',name:'Mepem',dose:'500 mg',freq:'q12h',ind:'吸入性肺炎'}],tdm:[{date:dd(-2),med:'Valproic acid',level:'62'}],notes:[{date:dd(-1),text:'已拔管，意識清楚。'}]});
  const E=Object.assign(blank(),{id:'d5',bed:'CCU-08',chart:'DEMO-008',name:'示範個案 E',status:'archived',discharge:dd(-3),sex:'男',birth:'1966-01-01',doa:dd(-12),ht:175,bw:80,dx:chipsOf(DX,{STEMI:true})});
  A.echo=[{date:dd(-12),ef:27,text:'LVEF 27%，anterior/lateral wall akinesia；calcified AV with severe AS'},{date:dd(-2),ef:33,text:'LVEF 33%，post-PCI 收縮略改善；severe AS'}];
- [A,B,C,D,E].forEach(p=>{p.ccuIn=p.doa;p.sbarLog=p.sbar?[{date:dd(-1),text:p.sbar}]:[];p.echo=arrify(p.echo);p.cag=arrify(p.cag);if(!Array.isArray(p.sbarLog))p.sbarLog=p.sbar?[{date:'',text:p.sbar}]:[];if(Array.isArray(p.dev)&&!p.dev.some(x=>/^pd\b/i.test(x.t))){const i=p.dev.findIndex(x=>/cvvh/i.test(x.t));p.dev.splice(i>=0?i+1:p.dev.length,0,{t:'PD',on:false,note:''})}if(Array.isArray(p.dev))['NJ','ND'].forEach(t=>{if(!p.dev.some(x=>x.t===t)){const i=p.dev.findIndex(x=>x.t==='NG');p.dev.splice(i>=0?i+1:p.dev.length,0,{t,on:false,note:''})}})});
+ [A,B,C,D,E].forEach(p=>{p.ccuIn=p.doa;p.sbarLog=p.sbar?[{date:dd(-1),text:p.sbar}]:[];p.echo=arrify(p.echo);p.cag=arrify(p.cag);if(!Array.isArray(p.sbarLog))p.sbarLog=p.sbar?[{date:'',text:p.sbar}]:[];devMig(p);});
  return {masked:true,staffMasked:true,opts:{dr:['主治（示範）'],res:['住院醫師（示範）']},patients:[A,B,C,D,E]};
 }
 
@@ -461,7 +472,7 @@ const SURN='陳林黃張李王吳劉蔡楊許鄭謝洪郭邱曾廖賴徐周葉�
 const ROLE='(?:專科護理師|護理長|護理師|護士|總醫師|住院醫師|醫師|醫生|主任|主治|藥師|營養師|呼吸治療師|治療師|社工師|社工|個管師|技術員|學長|學姊|學姐|學弟|學妹|先生|小姐|女士|NP|PGY\\d?|R\\d|Dr\\.?|VS|CR)';
 const NOTNAME=/^(白班|小夜|大夜|夜班|早班|晚班|值班|主護|責任|專責|會診|主治|總醫|住院|實習|代班|兼任|專任|資深|新進|高年|安排|方便|文書|常規|全天|全日|向家|江湖)/;
 const STOPC='查來表建說會交告解看診評指同認覺開囑訪探示知予給已有在於和與及對到再請將';
-db.patients.forEach(p=>{migSlab(p);(p.cag||[]).forEach(r=>{const x=['lm','lad','lcx','rca'].filter(k=>r[k]).map(k=>k.toUpperCase()+': '+r[k]);if(x.length)r.text=x.join(' / ')+(r.text?'\n'+r.text:'');['lm','lad','lcx','rca'].forEach(k=>delete r[k])});if(!db.nm1){['sbarLog','nurseLog','nrecLog','orderLog'].forEach(k=>(p[k]||[]).forEach(x=>x.text=maskNames(x.text)));if(p.sbar)p.sbar=maskNames(p.sbar);['notes','exam','echo','cag'].forEach(k=>(p[k]||[]).forEach(x=>{if(x.text)x.text=maskNames(x.text)}))}if(!Array.isArray(p.exam))p.exam=[];['nurseLog','nrecLog','orderLog','todo','recs'].forEach(k=>{if(!Array.isArray(p[k]))p[k]=[]});if(!p.defer||typeof p.defer!=='object')p.defer={};p.echo=arrify(p.echo);p.cag=arrify(p.cag);if(!Array.isArray(p.sbarLog))p.sbarLog=p.sbar?[{date:'',text:p.sbar}]:[];if(Array.isArray(p.dev)&&!p.dev.some(x=>/^pd\b/i.test(x.t))){const i=p.dev.findIndex(x=>/cvvh/i.test(x.t));p.dev.splice(i>=0?i+1:p.dev.length,0,{t:'PD',on:false,note:''})}if(Array.isArray(p.dev))['NJ','ND'].forEach(t=>{if(!p.dev.some(x=>x.t===t)){const i=p.dev.findIndex(x=>x.t==='NG');p.dev.splice(i>=0?i+1:p.dev.length,0,{t,on:false,note:''})}})});
+db.patients.forEach(p=>{migSlab(p);devMig(p);(p.cag||[]).forEach(r=>{const x=['lm','lad','lcx','rca'].filter(k=>r[k]).map(k=>k.toUpperCase()+': '+r[k]);if(x.length)r.text=x.join(' / ')+(r.text?'\n'+r.text:'');['lm','lad','lcx','rca'].forEach(k=>delete r[k])});if(!db.nm1){['sbarLog','nurseLog','nrecLog','orderLog'].forEach(k=>(p[k]||[]).forEach(x=>x.text=maskNames(x.text)));if(p.sbar)p.sbar=maskNames(p.sbar);['notes','exam','echo','cag'].forEach(k=>(p[k]||[]).forEach(x=>{if(x.text)x.text=maskNames(x.text)}))}if(!Array.isArray(p.exam))p.exam=[];['nurseLog','nrecLog','orderLog','todo','recs'].forEach(k=>{if(!Array.isArray(p[k]))p[k]=[]});if(!p.defer||typeof p.defer!=='object')p.defer={};p.echo=arrify(p.echo);p.cag=arrify(p.cag);if(!Array.isArray(p.sbarLog))p.sbarLog=p.sbar?[{date:'',text:p.sbar}]:[];devMig(p);});
 db.nm1=true;
 if(db.opts&&Array.isArray(db.opts.dr)&&db.opts.dr.includes('陳○○')&&db.opts.dr.includes('何○○')&&db.opts.dr.includes('姚○○')&&!db.dupFix1){const i=db.opts.dr.indexOf('陳○○');db.opts.dr.splice(i,1,'陳○○（家）','陳○○（智）');db.dupFix1=true;try{localStorage.setItem(KEY,JSON.stringify(db))}catch(e){}}
 if(!db.staffMasked){db.patients.forEach(maskP);db.opts=db.opts||{};db.opts.dr=[...new Set((db.opts.dr||[]).map(maskStaff))];db.staffMasked=true;db.masked=true;try{localStorage.setItem(KEY,JSON.stringify(db))}catch(e){}}
@@ -924,7 +935,7 @@ function renderP(){
  <div id="tc">${(V[ui.tab]||V.base)(p,c,al)}</div>`;
  if(ui.tab==='flow')drawVitals();
 }
-function chipRow(p,key){return `<div class="chips">${p[key].map((ch,i)=>`<span class="chipw${ch.on?' on':''}"><button data-act="chip" data-k="${key}" data-i="${i}" aria-pressed="${ch.on}">${esc(ch.t)}</button>${ch.on?`<input data-cn="${key}" data-i="${i}" value="${esc(ch.note)}" placeholder="備註" aria-label="${esc(ch.t)} 備註">`:''}${!DEV.includes(ch.t)&&!DX.includes(ch.t)?`<button class="x" data-act="chipDel" data-k="${key}" data-i="${i}" aria-label="移除">×</button>`:''}</span>`).join('')}<button class="btn sm" data-act="chipAdd" data-k="${key}">＋ 其他</button></div>`}
+function chipRow(p,key){return `<div class="chips">${p[key].map((ch,i)=>`<span class="chipw${ch.on?' on':''}${key==='dev'?(isDevice(ch.t)?' dvc':' tub'):''}"><button data-act="chip" data-k="${key}" data-i="${i}" aria-pressed="${ch.on}">${esc(ch.t)}</button>${ch.on?`<input data-cn="${key}" data-i="${i}" value="${esc(ch.note)}" placeholder="備註" aria-label="${esc(ch.t)} 備註">`:''}${!DEV.includes(ch.t)&&!DX.includes(ch.t)?`<button class="x" data-act="chipDel" data-k="${key}" data-i="${i}" aria-label="移除">×</button>`:''}</span>`).join('')}<button class="btn sm" data-act="chipAdd" data-k="${key}">＋ 其他</button></div>`}
 function lgSide(p,sg){const k=LGK[sg][0],L=lgOf(p,k),td=L.find(x=>x.date===TODAY);
  if(sg==='ns'||sg==='nr'){const lines=td&&sg==='nr'?String(td.text).split(/\r?\n/).filter(l=>/會診|consult|來看|探視|visit|查房|round|醫師|Dr\.?|主治|建議|suggest|plan/i.test(l)):[];
   return `<div class="ch"><h3>重點標示</h3></div>${lines.length?`<p class="note" style="margin:0 0 4px"><b>查房／會診相關內容</b></p><pre class="ho">${lines.map(hlNs).join('\n')}</pre><p class="note" style="margin:10px 0 4px"><b>全文</b></p>`:''}${td?`<pre class="ho">${hlNs(td.text)}</pre>`:`<p class="sub">${sg==='nr'?'貼上今日護理紀錄後，會先列出提到查房、會診、醫師建議的段落；':'貼上今日護理交班後，'}發燒、低血壓、低血糖、出血、黑便等字會自動標色。</p>`}`}
@@ -943,14 +954,14 @@ function pinfo(p,c){const T=(cls,l,v,sub,wide)=>`<div class="pt ${cls}${wide?' w
  ${di?T('pt-hi','透析',`${esc(di.mode)}${di.sched?' '+esc(di.sched):''}`,esc(di.src)):T(c.crcl!=null&&c.crcl<30?'pt-hi':c.crcl!=null&&c.crcl<60?'pt-m':'pt-ok','腎功能',c.crcl!=null?`CrCl ${f0(c.crcl)}`:'—',c.scr?`SCR ${esc(c.scr)}（${esc(md(c.crDate))}）`:'尚無 SCR')}
  ${T(algC,'過敏',alg?esc(alg):'未填','')}
  ${labs.length?T('pt-n','不定期檢驗',labs.join(' · '),''):''}
- ${T('pt-p','管路',dev.length?dev.map(x=>`<span class="dv">${esc(x.t)}${x.note?` <small>${esc(x.note)}</small>`:''}</span>`).join(''):'<span class="sub">無</span>','',true)}
+ ${T('pt-p','管路 · 設備',dev.length?dev.map(x=>`<span class="dv${isDevice(x.t)?' dvc':''}">${esc(x.t)}${x.note?` <small>${esc(x.note)}</small>`:''}</span>`).join(''):'<span class="sub">無</span>','',true)}
  ${p.dr||p.resident?T('pt-n','醫師',`${p.dr?'主治 '+esc(p.dr):''}${p.dr&&p.resident?' · ':''}${p.resident?esc(p.resident):''}`,''):''}
  </div>`}
 const V={
  base:(p,c,al)=>{const cs=chads(p,c);return `<div class="card" id="rxAl" style="border:2px solid var(--teal)"><div class="ch"><h3>藥事提醒</h3><span class="pill ${al.some(a=>a.l==='high'&&!p.ack[a.t])?'h':'t'}">${pend(p,al).length} 則待處理</span></div>${alertList(p,al)}<p class="note">依常見仿單／指引產生，僅供參考。</p></div>
  ${recCard(p)}
  ${todoCard(p)}
- <div class="card"><div class="ch"><h3>管路 · 支持治療</h3><span class="sub">點一下切換，右側小格可填日期或設定</span></div>${chipRow(p,'dev')}</div>
+ <div class="card"><div class="ch"><h3>管路 · 設備</h3><span class="sub"><span class="lgd dvc"></span>設備　<span class="lgd tub"></span>管路　點一下切換，右側小格可填日期</span></div>${chipRow(p,'dev')}</div>
  <div class="grid">
  <div class="card"><div class="ch"><h3>腎功能</h3></div>${dialBox(p,c)}
   <div class="big"><b class="${c.crcl!=null&&c.crcl<30?'r':''}">${f0(c.crcl)}</b><span>mL/min · CrCl（Cockcroft-Gault，取 IBW／BW 較低者）</span></div>
@@ -1069,7 +1080,7 @@ function parseSheet(ws){
  for(let r=2;r<=40;r++){const h=T('R'+r);if(h)p.home.push({name:h,dose:'',route:'',freq:'',plan:'待評估',note:''})}
  migSlab(p);{const l=V('E5'),a=V('G5'),u=V('I5');if(l!==''||a!==''||u!=='')p.slab.push({date:'',ldl:String(l),a1c:String(a),ua:String(u),note:'由 Excel 匯入'})}
  for(let r=49;r<=120;r++){const t=T('B'+r),j=T('J'+r);if(t||j)p.notes.push({date:D('A'+r),text:[t,j].filter(Boolean).join('\n')})}
- p.echo=arrify(p.echo);p.cag=arrify(p.cag);if(!Array.isArray(p.sbarLog))p.sbarLog=p.sbar?[{date:'',text:p.sbar}]:[];if(Array.isArray(p.dev)&&!p.dev.some(x=>/^pd\b/i.test(x.t))){const i=p.dev.findIndex(x=>/cvvh/i.test(x.t));p.dev.splice(i>=0?i+1:p.dev.length,0,{t:'PD',on:false,note:''})}if(Array.isArray(p.dev))['NJ','ND'].forEach(t=>{if(!p.dev.some(x=>x.t===t)){const i=p.dev.findIndex(x=>x.t==='NG');p.dev.splice(i>=0?i+1:p.dev.length,0,{t,on:false,note:''})}});
+ p.echo=arrify(p.echo);p.cag=arrify(p.cag);if(!Array.isArray(p.sbarLog))p.sbarLog=p.sbar?[{date:'',text:p.sbar}]:[];devMig(p);;
  return p;
 }
 function xlValid(wb){const out={dr:[],res:[]};try{for(const [n,f] of Object.entries(wb.files||{})){if(!/worksheets\/sheet\d+\.xml$/.test(n))continue;const c=f.content;const xml=typeof c==='string'?new TextDecoder().decode(Uint8Array.from(c,ch=>ch.charCodeAt(0))):new TextDecoder().decode(c);
