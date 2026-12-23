@@ -367,7 +367,7 @@ const dd=n=>{const d=new Date();d.setDate(d.getDate()+n);return ymd(d)};
 const TODAY=ymd(new Date());
 const pd=s=>{const [y,m,d]=String(s).split('-').map(Number);return new Date(y,m-1,d)};
 const days=s=>s?Math.round((pd(TODAY)-pd(s))/864e5):null;
-const md=s=>s?s.slice(5).replace('-','/'):'';
+const md=s=>{if(!s)return '';s=String(s);if(!/^\d{4}-\d{2}-\d{2}/.test(s))return s;return s.slice(0,4)===TODAY.slice(0,4)?s.slice(5,10).replace('-','/'):s.slice(2,10).replace(/-/g,'/')};
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const $=id=>document.getElementById(id);
 const f0=(v,n=0)=>v==null||!isFinite(v)?'—':(+v).toFixed(n);
