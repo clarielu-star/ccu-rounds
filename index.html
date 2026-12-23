@@ -380,7 +380,7 @@ const f0=(v,n=0)=>v==null||!isFinite(v)?'—':(+v).toFixed(n);
 const num=v=>{const x=parseFloat(v);return isFinite(x)?x:null};
 
 const BEDS=['CCU-01','CCU-02','CCU-03','CCU-05','CCU-06','CCU-07','CCU-08','CCU-09','CCU-10','CCU-11','CCU-12','CCU-13','CCU-15','CCU-16','CCU-17','CCU-18','CCU-19','CCU-20','CCU-21','CCU-22'];
-const DEV=['VA-ECMO','VV-ECMO','IABP','NG','Foley','CVC','Endo','A-line','HD','SLED','CVVH','PD','TTM','Tracheo'];
+const DEV=['VA-ECMO','VV-ECMO','IABP','NG','ND','NJ','Foley','CVC','Endo','A-line','HD','SLED','CVVH','PD','TTM','Tracheo'];
 const DX=['NSTEMI','STEMI','HFrEF','HFpEF','A-Fib','CAD','HTN','高血脂','DM','Stroke/TIA','CKD','ESRD','Cardiogenic shock','OHCA / IHCA','AVB','SSS, TPM','GERD','血便','UTI','血尿','COPD','Asthma','PAOD','BPH','抽菸/酗酒','Dementia'];
 const FLOW=[['uo','U/O'],['io','I/O'],['stool','Stool'],['cr','SCR',null,1.3],['hb','Hb',11.1,17],['plt','PLT',130,400],['crp','CRP',null,1],['inr','INR',0.9,1.2],['ca','Ca',8.6,10.3],['p','P',2.7,4.5],['na','Na',135,147],['k','K',3.5,4.9],['mg','Mg',1.6,2.6],['bs','BS 血糖',70,180],['alt','ALT',null,40],['ast','AST',null,40],['t','T',36.5,37.95],['hr','HR',50,110],['bp','BP'],['bw','BW 體重（每週）']];
 const FL=Object.fromEntries(FLOW.map(r=>[r[0],r]));
@@ -401,7 +401,7 @@ function staffMap(raws){const M={},G={};const split=r=>{const s=String(r||'').tr
  return M}
 function addOpts(k,list){db.opts=db.opts||{};let cur=db.opts[k]||[];const M=staffMap(list);for(const raw of list){const v=M[String(raw||'').trim()]||maskStaff(raw);if(!v||DEPTS.includes(v))continue;const base=v.replace(/（[^）]*）$/,'');if(base!==v)cur=cur.filter(x=>x!==base);if(cur.includes(v))continue;cur.push(v)}db.opts[k]=cur;return M}
 const arrify=o=>Array.isArray(o)?o:(o&&(o.date||o.ef||o.text||o.lm||o.lad||o.lcx||o.rca)?[o]:[]);
-const maskP=p=>{p.name=maskName(p.name);p.chart=maskChart(p.chart);p.dr=maskStaff(p.dr);p.resident=maskStaff(p.resident);p.echo=arrify(p.echo);p.cag=arrify(p.cag);if(!Array.isArray(p.sbarLog))p.sbarLog=p.sbar?[{date:'',text:p.sbar}]:[];if(Array.isArray(p.dev)&&!p.dev.some(x=>/^pd\b/i.test(x.t))){const i=p.dev.findIndex(x=>/cvvh/i.test(x.t));p.dev.splice(i>=0?i+1:p.dev.length,0,{t:'PD',on:false,note:''})};return p};
+const maskP=p=>{p.name=maskName(p.name);p.chart=maskChart(p.chart);p.dr=maskStaff(p.dr);p.resident=maskStaff(p.resident);p.echo=arrify(p.echo);p.cag=arrify(p.cag);if(!Array.isArray(p.sbarLog))p.sbarLog=p.sbar?[{date:'',text:p.sbar}]:[];if(Array.isArray(p.dev)&&!p.dev.some(x=>/^pd\b/i.test(x.t))){const i=p.dev.findIndex(x=>/cvvh/i.test(x.t));p.dev.splice(i>=0?i+1:p.dev.length,0,{t:'PD',on:false,note:''})}if(Array.isArray(p.dev))['NJ','ND'].forEach(t=>{if(!p.dev.some(x=>x.t===t)){const i=p.dev.findIndex(x=>x.t==='NG');p.dev.splice(i>=0?i+1:p.dev.length,0,{t,on:false,note:''})}});return p};
 const RATE=[0.2,0.6,2.2,3.2,4.8,7.2,9.7,11.2,10.8,12.2];
 
 const S={
@@ -451,7 +451,7 @@ function seed(){
   abx:[{start:dd(-6),end:'',name:'Mepem',dose:'500 mg',freq:'q12h',ind:'吸入性肺炎'}],tdm:[{date:dd(-2),med:'Valproic acid',level:'62'}],notes:[{date:dd(-1),text:'已拔管，意識清楚。'}]});
  const E=Object.assign(blank(),{id:'d5',bed:'CCU-08',chart:'DEMO-008',name:'示範個案 E',status:'archived',discharge:dd(-3),sex:'男',birth:'1966-01-01',doa:dd(-12),ht:175,bw:80,dx:chipsOf(DX,{STEMI:true})});
  A.echo=[{date:dd(-12),ef:27,text:'LVEF 27%，anterior/lateral wall akinesia；calcified AV with severe AS'},{date:dd(-2),ef:33,text:'LVEF 33%，post-PCI 收縮略改善；severe AS'}];
- [A,B,C,D,E].forEach(p=>{p.ccuIn=p.doa;p.sbarLog=p.sbar?[{date:dd(-1),text:p.sbar}]:[];p.echo=arrify(p.echo);p.cag=arrify(p.cag);if(!Array.isArray(p.sbarLog))p.sbarLog=p.sbar?[{date:'',text:p.sbar}]:[];if(Array.isArray(p.dev)&&!p.dev.some(x=>/^pd\b/i.test(x.t))){const i=p.dev.findIndex(x=>/cvvh/i.test(x.t));p.dev.splice(i>=0?i+1:p.dev.length,0,{t:'PD',on:false,note:''})}});
+ [A,B,C,D,E].forEach(p=>{p.ccuIn=p.doa;p.sbarLog=p.sbar?[{date:dd(-1),text:p.sbar}]:[];p.echo=arrify(p.echo);p.cag=arrify(p.cag);if(!Array.isArray(p.sbarLog))p.sbarLog=p.sbar?[{date:'',text:p.sbar}]:[];if(Array.isArray(p.dev)&&!p.dev.some(x=>/^pd\b/i.test(x.t))){const i=p.dev.findIndex(x=>/cvvh/i.test(x.t));p.dev.splice(i>=0?i+1:p.dev.length,0,{t:'PD',on:false,note:''})}if(Array.isArray(p.dev))['NJ','ND'].forEach(t=>{if(!p.dev.some(x=>x.t===t)){const i=p.dev.findIndex(x=>x.t==='NG');p.dev.splice(i>=0?i+1:p.dev.length,0,{t,on:false,note:''})}})});
  return {masked:true,staffMasked:true,opts:{dr:['主治（示範）'],res:['住院醫師（示範）']},patients:[A,B,C,D,E]};
 }
 
@@ -461,7 +461,7 @@ const SURN='陳林黃張李王吳劉蔡楊許鄭謝洪郭邱曾廖賴徐周葉�
 const ROLE='(?:專科護理師|護理長|護理師|護士|總醫師|住院醫師|醫師|醫生|主任|主治|藥師|營養師|呼吸治療師|治療師|社工師|社工|個管師|技術員|學長|學姊|學姐|學弟|學妹|先生|小姐|女士|NP|PGY\\d?|R\\d|Dr\\.?|VS|CR)';
 const NOTNAME=/^(白班|小夜|大夜|夜班|早班|晚班|值班|主護|責任|專責|會診|主治|總醫|住院|實習|代班|兼任|專任|資深|新進|高年|安排|方便|文書|常規|全天|全日|向家|江湖)/;
 const STOPC='查來表建說會交告解看診評指同認覺開囑訪探示知予給已有在於和與及對到再請將';
-db.patients.forEach(p=>{migSlab(p);(p.cag||[]).forEach(r=>{const x=['lm','lad','lcx','rca'].filter(k=>r[k]).map(k=>k.toUpperCase()+': '+r[k]);if(x.length)r.text=x.join(' / ')+(r.text?'\n'+r.text:'');['lm','lad','lcx','rca'].forEach(k=>delete r[k])});if(!db.nm1){['sbarLog','nurseLog','nrecLog','orderLog'].forEach(k=>(p[k]||[]).forEach(x=>x.text=maskNames(x.text)));if(p.sbar)p.sbar=maskNames(p.sbar);['notes','exam','echo','cag'].forEach(k=>(p[k]||[]).forEach(x=>{if(x.text)x.text=maskNames(x.text)}))}if(!Array.isArray(p.exam))p.exam=[];['nurseLog','nrecLog','orderLog','todo','recs'].forEach(k=>{if(!Array.isArray(p[k]))p[k]=[]});if(!p.defer||typeof p.defer!=='object')p.defer={};p.echo=arrify(p.echo);p.cag=arrify(p.cag);if(!Array.isArray(p.sbarLog))p.sbarLog=p.sbar?[{date:'',text:p.sbar}]:[];if(Array.isArray(p.dev)&&!p.dev.some(x=>/^pd\b/i.test(x.t))){const i=p.dev.findIndex(x=>/cvvh/i.test(x.t));p.dev.splice(i>=0?i+1:p.dev.length,0,{t:'PD',on:false,note:''})}});
+db.patients.forEach(p=>{migSlab(p);(p.cag||[]).forEach(r=>{const x=['lm','lad','lcx','rca'].filter(k=>r[k]).map(k=>k.toUpperCase()+': '+r[k]);if(x.length)r.text=x.join(' / ')+(r.text?'\n'+r.text:'');['lm','lad','lcx','rca'].forEach(k=>delete r[k])});if(!db.nm1){['sbarLog','nurseLog','nrecLog','orderLog'].forEach(k=>(p[k]||[]).forEach(x=>x.text=maskNames(x.text)));if(p.sbar)p.sbar=maskNames(p.sbar);['notes','exam','echo','cag'].forEach(k=>(p[k]||[]).forEach(x=>{if(x.text)x.text=maskNames(x.text)}))}if(!Array.isArray(p.exam))p.exam=[];['nurseLog','nrecLog','orderLog','todo','recs'].forEach(k=>{if(!Array.isArray(p[k]))p[k]=[]});if(!p.defer||typeof p.defer!=='object')p.defer={};p.echo=arrify(p.echo);p.cag=arrify(p.cag);if(!Array.isArray(p.sbarLog))p.sbarLog=p.sbar?[{date:'',text:p.sbar}]:[];if(Array.isArray(p.dev)&&!p.dev.some(x=>/^pd\b/i.test(x.t))){const i=p.dev.findIndex(x=>/cvvh/i.test(x.t));p.dev.splice(i>=0?i+1:p.dev.length,0,{t:'PD',on:false,note:''})}if(Array.isArray(p.dev))['NJ','ND'].forEach(t=>{if(!p.dev.some(x=>x.t===t)){const i=p.dev.findIndex(x=>x.t==='NG');p.dev.splice(i>=0?i+1:p.dev.length,0,{t,on:false,note:''})}})});
 db.nm1=true;
 if(db.opts&&Array.isArray(db.opts.dr)&&db.opts.dr.includes('陳○○')&&db.opts.dr.includes('何○○')&&db.opts.dr.includes('姚○○')&&!db.dupFix1){const i=db.opts.dr.indexOf('陳○○');db.opts.dr.splice(i,1,'陳○○（家）','陳○○（智）');db.dupFix1=true;try{localStorage.setItem(KEY,JSON.stringify(db))}catch(e){}}
 if(!db.staffMasked){db.patients.forEach(maskP);db.opts=db.opts||{};db.opts.dr=[...new Set((db.opts.dr||[]).map(maskStaff))];db.staffMasked=true;db.masked=true;try{localStorage.setItem(KEY,JSON.stringify(db))}catch(e){}}
@@ -950,6 +950,7 @@ const V={
  base:(p,c,al)=>{const cs=chads(p,c);return `<div class="card" id="rxAl" style="border:2px solid var(--teal)"><div class="ch"><h3>藥事提醒</h3><span class="pill ${al.some(a=>a.l==='high'&&!p.ack[a.t])?'h':'t'}">${pend(p,al).length} 則待處理</span></div>${alertList(p,al)}<p class="note">依常見仿單／指引產生，僅供參考。</p></div>
  ${recCard(p)}
  ${todoCard(p)}
+ <div class="card"><div class="ch"><h3>管路 · 支持治療</h3><span class="sub">點一下切換，右側小格可填日期或設定</span></div>${chipRow(p,'dev')}</div>
  <div class="grid">
  <div class="card"><div class="ch"><h3>腎功能</h3></div>${dialBox(p,c)}
   <div class="big"><b class="${c.crcl!=null&&c.crcl<30?'r':''}">${f0(c.crcl)}</b><span>mL/min · CrCl（Cockcroft-Gault，取 IBW／BW 較低者）</span></div>
@@ -965,7 +966,7 @@ const V={
  ${prevCard(p)}
  ${dxCard(p)}
  ${(()=>{const g=gdmt(p);return g?`<div class="card"><div class="ch"><h3>HFrEF 四本柱</h3><span class="pill ${g.miss.length?'m':'t'}">${4-g.miss.length}/4</span></div><div class="sc">${g.it.map(([l,m])=>`<div><span class="${m.length?'y':'n'}">${m.length?'✓':'✕'}</span><span>${esc(l)}${m.length?' · '+esc(m.map(x=>x.name+' '+x.dose+' '+x.freq).join('、')):''}</span><span></span></div>`).join('')}</div><p class="note">勾 HFrEF 或 LVEF ≤40% 時顯示，依使用中藥名比對。</p></div>`:''})()}
- <div class="grid"><div class="card"><div class="ch"><h3>管路 · 支持治療</h3></div>${chipRow(p,'dev')}</div><div class="card"><div class="ch"><h3>診斷 · 共病</h3></div>${chipRow(p,'dx')}<p class="note">點一下切換（黃色＝有）；右側小格可填備註，例如 CKD 分期、HD 135（LDL、HbA1c、UA 請記在「不定期檢驗」）。</p></div></div>
+ <div class="grid"><div class="card"><div class="ch"><h3>診斷 · 共病</h3></div>${chipRow(p,'dx')}<p class="note">點一下切換（黃色＝有）；右側小格可填備註，例如 CKD 分期、HD 135（LDL、HbA1c、UA 請記在「不定期檢驗」）。</p></div></div>
 `},
  flow:p=>{const ds=p.flow.dates.slice().sort();return `<div class="card"><div class="ch"><h3>每日紀錄</h3><div class="pact"><input type="text" id="nd" list="dlD" value="${md(TODAY)}" placeholder="12/22" size="9" aria-label="日期" style="min-height:36px;border:1.5px solid var(--line);border-radius:8px;padding:0 8px;background:var(--bg)"><button class="btn sm pri" data-act="addDate">＋ 新增日期</button><button class="btn sm" data-act="flowAdd">＋ 新增欄位</button></div></div>
   ${ds.length?`<div class="scroll"><table class="flow"><thead><tr><th>項目</th>${ds.map(d=>`<th>${md(d)} <button data-act="delDate" data-d="${d}" aria-label="刪除 ${d}">×</button></th>`).join('')}</tr></thead><tbody>${flowRows().map(([k,l,,,cu])=>`<tr><td>${esc(l)}${cu?` <button class="xb" style="min-width:28px;min-height:28px;font-size:14px" data-act="flowDel" data-k="${esc(k)}" aria-label="刪除欄位 ${esc(l)}">×</button>`:''}</td>${ds.map(d=>{const v=(p.flow.v[k]||{})[d]??'';return `<td><input data-fk="${k}" data-d="${d}" value="${esc(v)}" class="${({hi:'ab',lo:'ab lo'})[abn(k,v)]||''}" aria-label="${l} ${d}"></td>`}).join('')}</tr>`).join('')}</tbody></table></div>`:'<p class="sub">尚無每日紀錄，先新增日期。</p>'}<p class="note">輸入數值後按 Enter 跳到同一天的下一項，Shift＋Enter 回上一項。<br><span style="color:var(--hi);font-weight:700">紅色＝偏高</span>、<span style="color:var(--inf);font-weight:700">藍色＝偏低</span>（正常範圍依原 Excel；CRP &gt;1 mg/dL 視為偏高；體溫 ≥38 ℃ 標示偏高）。</p>
@@ -1068,7 +1069,7 @@ function parseSheet(ws){
  for(let r=2;r<=40;r++){const h=T('R'+r);if(h)p.home.push({name:h,dose:'',route:'',freq:'',plan:'待評估',note:''})}
  migSlab(p);{const l=V('E5'),a=V('G5'),u=V('I5');if(l!==''||a!==''||u!=='')p.slab.push({date:'',ldl:String(l),a1c:String(a),ua:String(u),note:'由 Excel 匯入'})}
  for(let r=49;r<=120;r++){const t=T('B'+r),j=T('J'+r);if(t||j)p.notes.push({date:D('A'+r),text:[t,j].filter(Boolean).join('\n')})}
- p.echo=arrify(p.echo);p.cag=arrify(p.cag);if(!Array.isArray(p.sbarLog))p.sbarLog=p.sbar?[{date:'',text:p.sbar}]:[];if(Array.isArray(p.dev)&&!p.dev.some(x=>/^pd\b/i.test(x.t))){const i=p.dev.findIndex(x=>/cvvh/i.test(x.t));p.dev.splice(i>=0?i+1:p.dev.length,0,{t:'PD',on:false,note:''})};
+ p.echo=arrify(p.echo);p.cag=arrify(p.cag);if(!Array.isArray(p.sbarLog))p.sbarLog=p.sbar?[{date:'',text:p.sbar}]:[];if(Array.isArray(p.dev)&&!p.dev.some(x=>/^pd\b/i.test(x.t))){const i=p.dev.findIndex(x=>/cvvh/i.test(x.t));p.dev.splice(i>=0?i+1:p.dev.length,0,{t:'PD',on:false,note:''})}if(Array.isArray(p.dev))['NJ','ND'].forEach(t=>{if(!p.dev.some(x=>x.t===t)){const i=p.dev.findIndex(x=>x.t==='NG');p.dev.splice(i>=0?i+1:p.dev.length,0,{t,on:false,note:''})}});
  return p;
 }
 function xlValid(wb){const out={dr:[],res:[]};try{for(const [n,f] of Object.entries(wb.files||{})){if(!/worksheets\/sheet\d+\.xml$/.test(n))continue;const c=f.content;const xml=typeof c==='string'?new TextDecoder().decode(Uint8Array.from(c,ch=>ch.charCodeAt(0))):new TextDecoder().decode(c);
