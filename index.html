@@ -203,7 +203,7 @@ pre.ho{white-space:pre-wrap;background:var(--bg);border-radius:12px;padding:16px
 table{width:100%;border-collapse:collapse;font-size:15px}
 th{text-align:left;font-weight:700;color:var(--mute);font-size:13px;padding:8px 10px;border-bottom:2px solid var(--line);white-space:nowrap}
 td{padding:9px 10px;border-bottom:1px solid var(--line);vertical-align:top}
-td.act{white-space:nowrap;text-align:right}
+td.act{text-align:right}td.act>*{display:inline-flex}
 td.act button{border:0;background:none;color:var(--teal);min-height:36px;padding:0 8px;font-weight:500}
 tr.off td{color:var(--mute)}
 .pill{font-size:12px;padding:2px 8px;border-radius:99px;background:var(--chip);white-space:nowrap;font-weight:700}
@@ -261,6 +261,8 @@ details.add summary{display:inline-flex;align-items:center;min-height:44px;paddi
 .fg textarea{min-height:100px;resize:vertical}
 .fbar{display:flex;gap:8px;justify-content:flex-end;margin-top:14px;grid-column:1/-1}
 @media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:6.5em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:6em;margin-inline-start:-6.5em;white-space:normal;color:var(--mute)}.stack td:empty{display:none}.stack td.act{padding-inline-start:0;text-align:start}}
+.card,.pr{container-type:inline-size}
+@container (max-width:760px){table{font-size:14px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:6.5em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:6em;margin-inline-start:-6.5em;white-space:normal;color:var(--mute)}.stack td:empty{display:none}.stack td.act{padding-inline-start:0;text-align:start}}
 .ov{position:fixed;inset:0;background:#000a;display:grid;place-items:center;padding:16px;z-index:20}
 .ov[hidden]{display:none}
 .modal{background:var(--card);border-radius:18px;padding:24px;width:min(980px,100%);max-height:90vh;overflow:auto}
