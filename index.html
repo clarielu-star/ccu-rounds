@@ -257,6 +257,12 @@ table.flow input.ab{color:var(--hi);font-weight:700;background:var(--hibg)}
 .kpi .k-p{border-top-color:var(--navy)!important}.kpi .k-p dd,.kpi .k-p dt{color:var(--navy)}
 .kpi .k-i{border-top-color:var(--inf)!important}.kpi .k-i dd,.kpi .k-i dt{color:var(--inf)}
 .kpi .k-ok{border-top-color:light-dark(#2e7d4f,#7fd1a0)!important}.kpi .k-ok dd,.kpi .k-ok dt{color:light-dark(#2e7d4f,#7fd1a0)}
+#pick{position:fixed;z-index:10000;background:var(--card);border:1.5px solid var(--line);border-radius:12px;box-shadow:0 10px 28px #0003;max-height:280px;overflow:auto;padding:4px;min-width:180px}
+#pick[hidden]{display:none}
+#pick button{display:flex;justify-content:space-between;gap:12px;width:100%;text-align:left;border:0;background:none;padding:8px 12px;border-radius:8px;font-size:15px;color:var(--ink);cursor:pointer}
+#pick button small{color:var(--mute)}
+#pick button:hover,#pick button.on{background:var(--tealbg)}
+input[data-dl]{background-image:linear-gradient(45deg,transparent 50%,var(--mute) 50%),linear-gradient(135deg,var(--mute) 50%,transparent 50%);background-position:calc(100% - 16px) 52%,calc(100% - 11px) 52%;background-size:5px 5px;background-repeat:no-repeat;padding-right:28px!important}
 pre.ho mark{background:var(--midbg);color:var(--mid);font-weight:700;border-radius:4px;padding:0 2px}
 .flow input.ab.lo{color:var(--inf);background:var(--infbg)}
 table.flow th button{border:0;background:none;color:var(--mute);min-width:28px;min-height:28px}
@@ -758,7 +764,7 @@ const WD='日一二三四五六';
 function dOff(n){const d=new Date(TODAY+'T00:00');d.setDate(d.getDate()+n);return ymd(d)}
 function nextWd(w){const d=new Date(TODAY+'T00:00');do d.setDate(d.getDate()+1);while(d.getDay()!==w);return ymd(d)}
 function dLabel(x){if(!x)return '';const n=Math.round((new Date(x+'T00:00')-new Date(TODAY+'T00:00'))/864e5);const w='（週'+WD[new Date(x+'T00:00').getDay()]+'）';return ({'-2':'前天','-1':'昨天','0':'今天','1':'明天','2':'後天'})[n]?({'-2':'前天','-1':'昨天','0':'今天','1':'明天','2':'後天'})[n]+w:md(x)+w}
-function dateDL(){let h='';for(let n=-7;n<=14;n++){const x=dOff(n);h+=`<option value="${x}" label="${dLabel(x)}">${dLabel(x)}</option>`}return h}
+function dateDL(){let h='';for(let n=-7;n<=14;n++){const x=dOff(n);const l=dLabel(x);h+=`<option value="${x}" label="${l.startsWith(md(x))?l:l+' '+md(x)}">${l}</option>`}return h}
 function ensureDL(){if(!$('dlInd')){const e=document.createElement('datalist');e.id='dlInd';e.innerHTML=S.abx.fields.find(f=>f.k==='ind').o.map(o=>`<option value="${esc(o)}">`).join('');document.body.appendChild(e)}let e=$('dlD');if(!e){e=document.createElement('datalist');e.id='dlD';document.body.appendChild(e)}if(e.dataset.d!==TODAY){e.innerHTML=dateDL();e.dataset.d=TODAY}}
 function dueItems(p){const out=[];(p.todo||[]).forEach(t=>{if(!t.done&&t.date&&t.date<=TODAY)out.push({k:'todo',p,t,date:t.date,text:t.text})});Object.entries(p.defer||{}).forEach(([k,v])=>{if(v.check&&v.check<=TODAY)out.push({k:'defer',p,key:k,date:v.check,text:'病況穩定了嗎？暫緩的提醒：'+k})});return out.sort((a,b)=>a.date.localeCompare(b.date))}
 const RCAT=['劑量調整','交互作用','停藥／換藥','新增藥物','TDM','劑型／途徑','健保','其他'];
@@ -1444,6 +1450,29 @@ addEventListener('claude:export',e=>e.detail.setRows('#main',db.patients.filter(
 window.__modal=modal;window.__toast=toast;
 const h=window.claude?.hot;
 h?.snapshot(()=>({ui}));
+
+/* ===== 自製下拉選單（取代原生 datalist，桌面 App 內也能點選） ===== */
+(()=>{const pk=document.createElement('div');pk.id='pick';pk.hidden=true;pk.setAttribute('role','listbox');document.body.appendChild(pk);let cur=null,ix=-1,items=[];
+ const cv=()=>document.querySelectorAll('input[list]').forEach(i=>{i.dataset.dl=i.getAttribute('list');i.removeAttribute('list');i.setAttribute('autocomplete','off')});
+ new MutationObserver(cv).observe(document.body,{childList:true,subtree:true});cv();
+ const opts=i=>{const dl=document.getElementById(i.dataset.dl);return dl?[...dl.querySelectorAll('option')].map(o=>({v:o.value,l:o.getAttribute('label')||o.textContent||''})):[]};
+ const hide=()=>{pk.hidden=true;cur=null;ix=-1};
+ const show=(i,flt)=>{cur=i;const q=flt?i.value.trim().toLowerCase():'';const all=opts(i);const isDate=i.dataset.dl==='dlD';
+  items=!q||(isDate&&/^\d{4}-\d\d-\d\d$/.test(q))?all:all.filter(o=>o.v.toLowerCase().includes(q)||o.l.toLowerCase().includes(q));
+  if(!items.length){pk.hidden=true;return}
+  pk.innerHTML=items.map((o,k)=>`<button type="button" data-k="${k}" class="${k===ix?'on':''}"><span>${esc(isDate?o.l:o.v)}</span></button>`).join('');
+  const r=i.getBoundingClientRect();pk.style.left=Math.max(4,Math.min(r.left,innerWidth-Math.max(r.width,200)-4))+'px';pk.style.width=Math.max(r.width,200)+'px';
+  const below=innerHeight-r.bottom;if(below<200&&r.top>below){pk.style.top='';pk.style.bottom=(innerHeight-r.top+4)+'px'}else{pk.style.bottom='';pk.style.top=(r.bottom+4)+'px'}pk.hidden=false;if(isDate&&ix<0){const k=items.findIndex(o=>o.v===(normDate(i.value)||TODAY));const b=pk.querySelector(`[data-k="${k}"]`);if(b){b.classList.add('on');pk.scrollTop=b.offsetTop-4}}};
+ const pickK=k=>{if(!cur||!items[k])return;const i=cur;i.value=items[k].v;i.dispatchEvent(new Event('input',{bubbles:true}));i.dispatchEvent(new Event('change',{bubbles:true}));hide();i.focus()};
+ document.addEventListener('focusin',e=>{const t=e.target;if(t.matches&&t.matches('input[data-dl]')){ix=-1;show(t,false)}else if(!pk.contains(t))hide()});
+ document.addEventListener('click',e=>{const t=e.target;if(t.matches&&t.matches('input[data-dl]')&&pk.hidden){ix=-1;show(t,false)}});
+ document.addEventListener('input',e=>{if(e.isTrusted===false)return;if(e.target===cur||e.target.matches?.('input[data-dl]')){ix=-1;show(e.target,true)}});
+ pk.addEventListener('pointerdown',e=>{e.preventDefault();const b=e.target.closest('button[data-k]');if(b)pickK(+b.dataset.k)});
+ document.addEventListener('keydown',e=>{if(pk.hidden||e.target!==cur)return;if(e.key==='ArrowDown'||e.key==='ArrowUp'){e.preventDefault();ix=(ix+(e.key==='ArrowDown'?1:-1)+items.length)%items.length;pk.querySelectorAll('button').forEach((b,k)=>b.classList.toggle('on',k===ix));const ob=pk.querySelector('.on');ob&&ob.scrollIntoView({block:'nearest'})}else if(e.key==='Enter'&&ix>=0){e.preventDefault();e.stopPropagation();pickK(ix)}else if(e.key==='Escape'){e.stopPropagation();hide()}},true);
+ document.addEventListener('focusout',e=>{if(e.target===cur)setTimeout(()=>{if(document.activeElement!==cur)hide()},150)});
+ addEventListener('scroll',e=>{if(cur&&!pk.hidden&&!pk.contains(e.target))hide()},true);addEventListener('resize',()=>{if(cur)hide()});
+})();
+
 const start=d=>{if(d&&d.ui)Object.assign(ui,d.ui);$('q').value=ui.q||'';render()};
 setTimeout(()=>{cloudStart();if(!cloudOn())cst('')},800);
 h?.ready?h.ready(start):start(h?.data??{});
