@@ -758,8 +758,8 @@ function alerts(p,c){
   else{const v=num(L.level);if(v!=null&&((lo!=null&&v<lo)||(hi!=null&&v>hi)))add(k==='dig'&&v>2?'high':'mid','TDM',`${lb} 濃度 ${L.level}（${md(L.date)}）${lo!=null&&v<lo?'偏低':'偏高'}：評估調整劑量。`);
    if(k==='vanco'&&!d){const cr0=series(p,'cr').filter(r=>r.d<=L.date).pop(),cr1=last(p,'cr');if(cr0&&cr1&&cr1.d>L.date&&cr1.v-cr0.v>=.3)add('mid','TDM',`Vancomycin：TDM 後 SCR ${cr0.v} → ${cr1.v}，建議重測濃度。`)}}}
  {abxStops(p).filter(o=>o.k==='stop').forEach(o=>add('mid','抗生素',`醫囑（${md(o.d)}）提到 ${o.named?o.m.name:'抗生素'} 停用／不續，但抗生素清單仍為使用中：「${o.l.trim().slice(0,60)}」`))}
- /* PPI 健保給付（本院）：Nexium、Pariet（≤6.5 元）可因併用兩種以上抗凝血劑或抗血小板劑給付；其他 PPI 需 6 個月內胃鏡報告，或胃癌、活動性腸胃道出血 */
- {const ppi=actAll(p).filter(m=>/prazole|pantoloc|nexium|losec|takepron|pariet|dexilant|vonoprazan|takecab/i.test(m.name));
+ /* PPI 健保給付（本院，只檢核口服；針劑給付較寬鬆不檢核）：Nexium、Pariet（≤6.5 元）可因併用兩種以上抗凝血劑或抗血小板劑給付；其他 PPI 需 6 個月內胃鏡報告，或胃癌、活動性腸胃道出血 */
+ {const ppi=actAll(p).filter(m=>/prazole|pantoloc|nexium|losec|takepron|pariet|dexilant|vonoprazan|takecab/i.test(m.name)&&!/\bi\.?v\b|ivd|ivf|ivp|ivpb/i.test(m.route||'')&&!/vial|inj|amp\b|注射|針劑|靜注|\biv\b/i.test(m.name+' '+(m.freq||'')));
   if(ppi.length){const ATK=(CK.find(x=>x[0]==='抗凝／抗血小板')||[,[]])[1];const at=[...new Map(actAll(p).filter(m=>(clsOf(m)==='抗凝／抗血小板'||ATK.some(w=>low(m.name).includes(w)))&&!/alteplase|actilyse|tenecteplase|flush|lock/i.test(m.name)).map(m=>[low(m.name).split(/[\s(]/)[0],m])).values()];
    const lim=ymd(new Date(Date.now()-183*864e5));const egd=(p.exam||[]).filter(e=>/胃鏡|egd|panendo|\bpes\b|upper\s*gi\s*endo/i.test(e.type+' '+e.text)&&e.date&&e.date>=lim).sort((a,b)=>b.date.localeCompare(a.date))[0];
    const LG=logOf(p),dxt=[(LG.length?LG[LG.length-1].text:p.sbar)||'',...p.dx.filter(x=>x.on).map(x=>x.t+' '+(x.note||''))].join('\n');
