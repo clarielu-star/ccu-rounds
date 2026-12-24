@@ -500,7 +500,7 @@ function stamp(){const now=new Date().toISOString();let ch=false;const ids=new S
  const o=JSON.stringify(db.opts||{});if(o!==snapO){snapO=o;ch=true}
  if(ch){const d=new Date(),z=n=>String(n).padStart(2,'0');db.savedAt=`${d.getFullYear()}-${z(d.getMonth()+1)}-${z(d.getDate())} ${z(d.getHours())}:${z(d.getMinutes())}`;db.savedBy=DEVN}}
 snapAll();
-const save=()=>{try{stamp();localStorage.setItem(KEY,JSON.stringify(db));localStorage.setItem(KEY+'-ui',JSON.stringify(ui))}catch(e){toast('瀏覽器無法儲存，請用「備份」保留資料',false)}if(typeof cloudKick==='function')cloudKick()};
+const save=()=>{try{(db.patients||[]).forEach(p=>{try{autoPlan(p)}catch(e){}});stamp();localStorage.setItem(KEY,JSON.stringify(db));localStorage.setItem(KEY+'-ui',JSON.stringify(ui))}catch(e){toast('瀏覽器無法儲存，請用「備份」保留資料',false)}if(typeof cloudKick==='function')cloudKick()};
 const undo=[];
 function mut(msg,fn,keep){undo.push(JSON.stringify(db));if(undo.length>40)undo.shift();fn();save();if(!keep)render();else renderSide();if(msg)toast(msg,true)}
 let tt;function toast(m,u){$('tmsg').textContent=m;$('tundo').hidden=!u;$('toast').hidden=false;clearTimeout(tt);tt=setTimeout(()=>$('toast').hidden=true,5000)}
@@ -563,11 +563,15 @@ const HSTOP=new Set('tablet tablets tabs film coated solution injection prolonge
 const hTok=n=>new Set((low(n).match(/[a-z]{4,}/g)||[]).filter(w=>!HSTOP.has(w)).map(w=>GEN[w]||w));
 const fBase=f=>String(f||'').toUpperCase().replace(/[^A-Z0-9]/g,'').replace(/(AC|PC|CC)$/,'').replace(/^QHS$/,'HS');
 function perDose(m){const d=String(m.dose||'');let x=d.match(/([\d.]+)\s*(mg|mcg|g|iu|u|unit|units)\b/i);if(x)return {v:+x[1]*(/^g$/i.test(x[2])?1000:1),u:/iu|u|unit/i.test(x[2])?'u':/mcg/i.test(x[2])?'mcg':'mg'};
- const q=d.match(/([\d.\/]+)\s*(#|tab|顆|粒|錠|片)?/i);const s=String(m.name).match(/([\d.]+)\s*(mg|mcg)\b/i);if(q&&s&&!/\//.test(q[1]))return {v:+q[1]*+s[1],u:s[2].toLowerCase()};return null}
+ const q=d.match(/([\d.\/]+)\s*(#|tab|顆|粒|錠|片)?/i);const s=String(m.name).replace(/[（(][^)）]*[^\x00-\x7f][^)）]*[)）]/g,'').match(/([\d.]+)\s*(mg|mcg)\b/i);if(q&&s&&!/\//.test(q[1]))return {v:+q[1]*+s[1],u:s[2].toLowerCase()};return null}
 function homeCmp(p,h){const ht=hTok(h.name);if(!ht.size)return null;const m=actAll(p).find(x=>[...hTok(x.name)].some(w=>ht.has(w)));if(!m)return {s:'none'};
  const a=perDose(h),b=perDose(m);const doseDiff=a&&b&&a.u===b.u&&Math.abs(a.v-b.v)>1e-6;const fDiff=h.freq&&m.freq&&fBase(h.freq)!==fBase(m.freq);
  return {s:doseDiff||fDiff?'diff':'same',m,why:[doseDiff?'劑量':'',fDiff?'頻次':''].filter(Boolean).join('、')}}
 const hOff=h=>/暫停|停用/.test(h.plan||'');
+/* 匯入或修改用藥後自動帶入住院處置：已開立且相同→續用；劑量／頻次不同→調整；未開立→保留待評估。手動選過其他處置者不覆蓋 */
+function autoPlan(p){(p.home||[]).forEach(h=>{const auto=h.planAuto&&h.plan===h.planAuto;if(!(auto||!h.plan||h.plan==='待評估'))return;
+ const c=homeCmp(p,h),v=c&&c.s==='same'?'續用':c&&c.s==='diff'?'調整':'';
+ if(v){h.plan=v;h.planAuto=v}else if(auto){h.plan='待評估';delete h.planAuto}})}
 function cmpCell(p,h){const c=homeCmp(p,h);if(!c)return '<span class="sub">—</span>';const ms=c.m?`${esc(c.m.name)} ${esc(c.m.dose||'')} ${esc(c.m.freq||'')}`:'';
  return c.s==='same'?`<span class="pill t">✓ 已開立</span><div class="sub">${ms}</div>`:c.s==='diff'?`<span class="pill m">△ ${esc(c.why)}不同</span><div class="sub">${ms}</div>`:`<span class="pill ${hOff(h)?'':'h'}">✕ 未開立</span>`}
 const low=s=>String(s||'').toLowerCase();
@@ -1031,7 +1035,7 @@ function table(k,p){
  const sk=s.fields[0].t==='date'?s.fields[0].k:null;
  if(sk)rows.sort((a,b)=>String(b[0][sk]||'').localeCompare(String(a[0][sk]||'')));
  if(k==='meds'||k==='abx')rows.sort((a,b)=>(!isAct(a[0]))-(!isAct(b[0])));
- const body=rows.map(([r,i])=>`<tr class="${(k==='meds'||k==='abx')&&!isAct(r)?'off':''}">${s.fields.map(f=>`<td data-l="${esc(f.l)}">${cell(f,r,k)}</td>`).join('')}${k==='home'?`<td data-l="住院醫囑">${cmpCell(p,r)}</td>`:''}<td class="act">${(k==='meds'||k==='abx')&&isAct(r)?`<button data-act="stop" data-k="${k}" data-i="${i}">今日停</button>`:''}<button data-act="edit" data-k="${k}" data-i="${i}">編輯</button><button data-act="del" data-k="${k}" data-i="${i}">刪除</button></td></tr>`).join('');
+ const body=rows.map(([r,i])=>`<tr class="${(k==='meds'||k==='abx')&&!isAct(r)?'off':''}">${s.fields.map(f=>`<td data-l="${esc(f.l)}">${cell(f,r,k)}${k==='home'&&f.k==='plan'&&r.planAuto&&r.plan===r.planAuto?'<div class="sub" style="font-size:.75em">自動比對</div>':''}</td>`).join('')}${k==='home'?`<td data-l="住院醫囑">${cmpCell(p,r)}</td>`:''}<td class="act">${(k==='meds'||k==='abx')&&isAct(r)?`<button data-act="stop" data-k="${k}" data-i="${i}">今日停</button>`:''}<button data-act="edit" data-k="${k}" data-i="${i}">編輯</button><button data-act="del" data-k="${k}" data-i="${i}">刪除</button></td></tr>`).join('');
  const def=k==='notes'||k==='cx'||k==='tdm'||k==='echo'||k==='cag'||k==='exam'||k==='slab'?{date:TODAY}:k==='meds'||k==='abx'?{start:TODAY}:{};
  return `<div class="ch"><h3>${s.title}</h3><span class="pill">${arr.length} 筆</span></div>${arr.length?`<table class="stack"><thead><tr>${s.fields.map(f=>`<th>${esc(f.l)}</th>`).join('')}${k==='home'?'<th>住院醫囑</th>':''}<th></th></tr></thead><tbody>${body}</tbody></table>`:'<p class="sub">尚無紀錄。</p>'}
  <details class="add"${arr.length?'':' open'}><summary>＋ 新增${s.title}</summary><form data-add="${k}"><div class="fg">${fields(s.fields,def)}<div class="fbar"><button class="btn pri">儲存</button></div></div></form></details>`;
