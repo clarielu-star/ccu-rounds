@@ -602,6 +602,9 @@ const W={
  clop:['clopidogrel','plavix'],omep:['omeprazole','esomeprazole','nexium','losec'],
  wInr:['metronidazole','flagyl','baktar','bactrim','sulfamethoxazole','fluconazole','diflucan','levofloxacin','cravit','ciprofloxacin','ciproxin'],
  lzd:['linezolid','zyvox'],ssri:['sertraline','zoloft','escitalopram','lexapro','fluoxetine','prozac','paroxetine','seroxat','venlafaxine','efexor','duloxetine','cymbalta','citalopram'],
+ /* HFrEF 實證品項（依本院 HFrEF_GDMT_ATC_code 清單，以學名比對；商品名僅作輔助） */
+ hfRas:['sacubitril','entresto','valsartan','diovan','exforge','losartan','cozaar','hyzaar','captopril','ramipril','tritace','perindopril'],hfBB:['bisoprolol','concor','carvedilol','dilatrend','nebivolol','nebilet'],hfMra:['spironolactone','aldactone','eplerenone','inspra','finerenone','kerendia'],hfSglt:['dapagliflozin','forxiga','xigduo','empagliflozin','jardiance','glyxambi','synjardy'],
+ xRas:['enalapril','lisinopril','imidapril','tanatril','fosinopril','quinapril','benazepril','cilazapril','trandolapril','zofenopril','moexipril','candesartan','blopress','telmisartan','micardis','olmesartan','olmetec','irbesartan','aprovel','azilsartan','eprosartan'],xSglt:['canagliflozin','sotagliflozin','ertugliflozin','ipragliflozin','luseogliflozin','tofogliflozin'],
  digInt:['verapamil','isoptin','clarithromycin','klaricid','propafenone','rytmonorm','dronedarone','multaq']
 };
 const DDI=[
@@ -693,7 +696,7 @@ function alerts(p,c){
  /* 3 AF 抗凝、HFrEF 四本柱 */
  const cs=chads(p,c),oac=hasW(p,[...W.warf,...W.dab,...W.riv,...W.api,...W.edo]);
  if(cs.af&&!oac&&cs.s>=(c.fem?3:2)){if(hasW(p,W.par))add('info','AF 抗凝',`A-Fib，CHA₂DS₂-VASc ${cs.s} 分，目前以 heparin 類抗凝：評估轉口服抗凝時機。`);else add('mid','AF 抗凝',`A-Fib，CHA₂DS₂-VASc ${cs.s} 分（年中風率約 ${RATE[Math.min(cs.s,9)]}%），未使用抗凝劑：評估抗凝適應症與出血風險。`)}
- const hf=gdmt(p);if(hf&&hf.miss.length)add('mid','HFrEF 四本柱',`HFrEF${hf.ef!=null?'（LVEF '+hf.ef+'%）':''}四本柱尚缺：${hf.miss.join('、')}；評估血壓、K、腎功能後是否可起始或加回。`);
+ const hf=gdmt(p);if(hf){hf.bad.forEach(([l,ok,b,el])=>add('mid','HFrEF 四本柱',`${b.map(m=>m.name).join('、')}：屬 ${l}，但非 HFrEF 實證用藥（實證品項：${el}）${ok.length?`；目前已併用實證品項 ${ok.map(m=>m.name).join('、')}，確認是否重複`:'，建議評估改用實證品項'}。`));if(hf.miss.length)add('mid','HFrEF 四本柱',`HFrEF${hf.ef!=null?'（LVEF '+hf.ef+'%）':''}四本柱尚缺：${hf.miss.join('、')}${hf.bad.some(x=>hf.miss.includes(x[0]))?'（使用中的同類藥非實證品項，不列入）':''}；評估血壓、K、腎功能後是否可起始或加回。`)}
  /* 4 電解質、AKI */
  /* 正常範圍依原 Excel 設定：K 3.5–4.9、Mg 1.6–2.6、Ca 8.6–10.3、P 2.7–4.5 */
  const E=[['k','K',3.5,4.9,[3,5.5]],['mg','Mg',1.6,2.6,[1.2,4]],['ca','Ca',8.6,10.3,[7,12]],['p','P',2.7,4.5,[1,7]]];
@@ -787,7 +790,10 @@ function alerts(p,c){
  return A.sort((a,b)=>({high:0,mid:1,info:2}[a.l]-{high:0,mid:1,info:2}[b.l]));
 }
 function lastEF(p){const e=arrify(p.echo).filter(x=>num(x.ef)!=null).sort((a,b)=>String(b.date).localeCompare(String(a.date)))[0];return e?num(e.ef):null}
-function gdmt(p){const ef=lastEF(p);if(!(onDx(p,/hfref/i)||(ef!=null&&ef<=40)))return null;const P4=[['ARNI／ACEI／ARB',W.raasi],['β-blocker',W.bb],['MRA',W.mra],['SGLT2i',W.sglt2]];const it=P4.map(([l,w])=>[l,fm(p,w)]);return {ef,it,miss:it.filter(([,m])=>!m.length).map(([l])=>l)}}
+function gdmt(p){const ef=lastEF(p);if(!(onDx(p,/hfref/i)||(ef!=null&&ef<=40)))return null;
+ const P4=[['ARNI／ACEI／ARB',W.hfRas,[...W.raasi,...W.xRas],'sacubitril/valsartan、valsartan、losartan、captopril、ramipril、perindopril'],['β-blocker',W.hfBB,W.bb,'bisoprolol、carvedilol、nebivolol'],['MRA',W.hfMra,W.mra,'spironolactone、eplerenone、finerenone'],['SGLT2i',W.hfSglt,[...W.sglt2,...W.xSglt],'dapagliflozin、empagliflozin']];
+ const ev=(m,w)=>w.some(x=>low(m.name).includes(x));
+ const it=P4.map(([l,w,all,el])=>[l,fm(p,w),fm(p,all).filter(m=>!ev(m,w)),el]);return {ef,it,miss:it.filter(([,m])=>!m.length).map(([l])=>l),bad:it.filter(([,,b])=>b.length)}}
 const pend=(p,al)=>al.filter(a=>a.l!=='info'&&!p.ack[a.t]&&!(p.defer||{})[a.t]);
 function level(p,al){const x=pend(p,al);return x.some(a=>a.l==='high')?'h':x.length?'m':'ok'}
 
@@ -1022,7 +1028,7 @@ const V={
  <div class="card">${(()=>{const t=Object.keys(SLK).map(k=>{const L=last(p,k);return `<div><dt>${SLK[k]}</dt><dd><b style="font-size:1.25em">${L?esc(L.v):'—'}</b>${L&&L.d?` <span class="sub">${esc(md(L.d))}</span>`:''}</dd></div>`}).join('');return table('slab',p).replace('</div>',`</div><dl class="info" style="margin-bottom:10px">${t}</dl>`)})()}<p class="note">LDL、HbA1c、Uric acid 住院期間通常只測幾次，記在這裡即可；最新 LDL 會用於 statin 目標比對（ACS &lt;55、CAD &lt;70、DM &lt;100）。</p></div>
  ${prevCard(p)}
  ${dxCard(p)}
- ${(()=>{const g=gdmt(p);return g?`<div class="card"><div class="ch"><h3>HFrEF 四本柱</h3><span class="pill ${g.miss.length?'m':'t'}">${4-g.miss.length}/4</span></div><div class="sc">${g.it.map(([l,m])=>`<div><span class="${m.length?'y':'n'}">${m.length?'✓':'✕'}</span><span>${esc(l)}${m.length?' · '+esc(m.map(x=>x.name+' '+x.dose+' '+x.freq).join('、')):''}</span><span></span></div>`).join('')}</div><p class="note">SBAR 有 HFrEF 或 LVEF ≤40% 時顯示，依使用中藥名比對。</p></div>`:''})()}
+ ${(()=>{const g=gdmt(p);return g?`<div class="card"><div class="ch"><h3>HFrEF 四本柱</h3><span class="pill ${g.miss.length?'m':'t'}">${4-g.miss.length}/4</span></div><div class="sc">${g.it.map(([l,m,b,el])=>`<div><span class="${m.length?'y':'n'}">${m.length?'✓':'✕'}</span><span>${esc(l)}${m.length?' · '+esc(m.map(x=>x.name+' '+x.dose+' '+x.freq).join('、')):''}${b.length?` <span class="pill m">非實證：${esc(b.map(x=>x.name).join('、'))}</span>`:''}<br><small class="sub">實證：${esc(el)}</small></span><span></span></div>`).join('')}</div><p class="note">SBAR 有 HFrEF 或 LVEF ≤40% 時顯示，依本院 HFrEF 實證品項清單比對；同類但非實證的品項不計入四本柱。</p></div>`:''})()}
 `},
  flow:p=>{const ds=p.flow.dates.slice().sort();return `<div class="card"><div class="ch"><h3>每日紀錄</h3><div class="pact"><input type="text" id="nd" list="dlD" value="${md(TODAY)}" placeholder="12/22" size="9" aria-label="日期" style="min-height:36px;border:1.5px solid var(--line);border-radius:8px;padding:0 8px;background:var(--bg)"><button class="btn sm pri" data-act="addDate">＋ 新增日期</button><button class="btn sm" data-act="flowAdd">＋ 新增欄位</button></div></div>
   ${ds.length?`<div class="scroll"><table class="flow"><thead><tr><th>項目</th>${ds.map(d=>`<th>${md(d)} <button data-act="delDate" data-d="${d}" aria-label="刪除 ${d}">×</button></th>`).join('')}</tr></thead><tbody>${flowRows().map(([k,l,,,cu])=>`<tr><td>${esc(l)}${cu?` <button class="xb" style="min-width:28px;min-height:28px;font-size:14px" data-act="flowDel" data-k="${esc(k)}" aria-label="刪除欄位 ${esc(l)}">×</button>`:''}</td>${ds.map(d=>{const v=(p.flow.v[k]||{})[d]??'';return `<td><input data-fk="${k}" data-d="${d}" value="${esc(v)}" class="${({hi:'ab',lo:'ab lo'})[abn(k,v)]||''}" aria-label="${l} ${d}"></td>`}).join('')}</tr>`).join('')}</tbody></table></div>`:'<p class="sub">尚無每日紀錄，先新增日期。</p>'}<p class="note">輸入數值後按 Enter 跳到同一天的下一項，Shift＋Enter 回上一項。<br><span style="color:var(--hi);font-weight:700">紅色＝偏高</span>、<span style="color:var(--inf);font-weight:700">藍色＝偏低</span>（正常範圍依原 Excel；CRP &gt;1 mg/dL 視為偏高；體溫 ≥38 ℃ 標示偏高）。</p>
