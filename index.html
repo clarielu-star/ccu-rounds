@@ -92,12 +92,11 @@ main{padding:22px clamp(14px,3vw,40px) 60px;max-width:1320px}
 </style>
 <div class="wrap">
 <aside>
-  <nav class="nav" id="nav" aria-label="功能選單"></nav>
   <div class="qh"><span>在床病人</span><button class="btn sm" data-act="newP" aria-label="新增病人">＋</button></div>
   <div class="plist" id="plist"></div>
 </aside>
 <div class="mainw">
-  <div class="top"><input id="q" type="search" placeholder="搜尋床號、姓名、診斷、藥名…" aria-label="搜尋"><div class="meta" id="meta"></div></div>
+  <div class="top"><nav class="nav" id="nav" aria-label="功能選單"></nav><input id="q" type="search" placeholder="搜尋床號、姓名、診斷、藥名…" aria-label="搜尋"><div class="meta" id="meta"></div></div>
   <main id="main"></main>
 </div>
 </div>
@@ -379,6 +378,14 @@ details.fold>summary{list-style:none;cursor:pointer}details.fold>summary::-webki
 .gu{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:8px;align-items:end}.gu label{display:grid;gap:3px;font-size:14px}.gu small{color:var(--mute)}
 @media(max-width:1200px) and (min-width:901px){.wrap{grid-template-columns:230px minmax(0,1fr)}}
 @media(max-width:900px){.wrap{grid-template-columns:minmax(0,1fr);padding:10px;gap:10px}aside{position:static;max-height:none;border-radius:18px;padding:6px}.nav button{min-height:46px}.nav button .ic{width:30px;height:30px}.top{padding:2px 0 10px}}
+/* 功能選單固定在搜尋框上方，左側只放在床病人 */
+.top .nav{display:flex;flex-wrap:wrap;gap:6px;flex:1 1 100%;width:100%}
+.top .nav button{flex:0 0 auto;min-height:44px;padding:4px 12px 4px 5px;gap:8px;border-radius:999px;background:var(--card);border:1px solid var(--line);box-shadow:none}
+.top .nav button .ic{width:32px;height:32px}.top .nav button .ic svg{width:17px;height:17px}
+.top .nav button>span:nth-child(2){flex:none}.top .nav button span small{display:none}.top .nav button b{font-size:15px;white-space:nowrap}
+.top .nav button[aria-current=true]{background:var(--tealbg);border-color:var(--teal)}
+aside .qh{margin-top:0;border-top:0;padding-top:2px}
+@media(max-width:900px){aside{display:none}.top .nav button{min-height:40px;padding:3px 10px 3px 4px}.top .nav button .ic{width:28px;height:28px}}
 </style>
 <script>
 {
@@ -830,7 +837,7 @@ function renderSide(){
  const nabx=act.reduce((n,p)=>n+p.abx.filter(isAct).length,0),ntdm=X.reduce((n,o)=>n+o.al.filter(a=>a.g==='TDM'&&!o.p.ack[a.t]).length,0);
  const IC={dash:['M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z','#fbe3ef','#9e4580'],list:['M4 6h16M4 12h16M4 18h10','#ffeccc','#9a5b00'],alerts:['M6 16V11a6 6 0 0 1 12 0v5l2 2H4zM10 21h4','#fde0e4','#b3304a'],abx:['M12 3l7 3v6c0 4-3 7-7 9-4-2-7-5-7-9V6z','#e1ecfb','#2a5a96'],tdm:['M12 3c3 4 6 7 6 11a6 6 0 0 1-12 0c0-4 3-7 6-11z','#ddf2e6','#24704a'],io:['M12 4v11M7 10l5 5 5-5M5 20h14','#ece4fb','#5b3fa0']};
  const N=[['dash','今日總覽','需給建議的床位',need,need?'h':''],['list','床位清單','在床／已轉出',act.length,''],['alerts','提醒清單','依類別查看',nx,hx?'h':''],['abx','抗生素追蹤','天數、腎功能、培養',nabx,''],['tdm','TDM 追蹤','Vanco、VPA、Digoxin',ntdm,ntdm?'h':''],['io','匯出／備份','備份檔、還原',null,'']];
- $('nav').innerHTML=N.map(([k,l,d,n,c])=>`<button data-act="page" data-pg="${k}" aria-current="${ui.page===k}"><span class="ic" style="background:${IC[k][1]};color:${IC[k][2]}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${IC[k][0]}"/></svg></span><span><b>${l}</b><small>${d}</small></span>${n!=null?`<span class="tag ${c}">${n}</span>`:''}</button>`).join('');
+ $('nav').innerHTML=N.map(([k,l,d,n,c])=>`<button data-act="page" data-pg="${k}" aria-current="${ui.page===k}" title="${d}"><span class="ic" style="background:${IC[k][1]};color:${IC[k][2]}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${IC[k][0]}"/></svg></span><span><b>${l}</b><small>${d}</small></span>${n!=null?`<span class="tag ${c}">${n}</span>`:''}</button>`).join('');
  $('plist').innerHTML=X.map(({p,c,x})=>{const h=x.filter(a=>a.l==='high').length;return `<button class="pc" data-act="sel" data-id="${esc(p.id)}" aria-current="${ui.page==='p'&&p.id===ui.sel}"><b>${esc(String(p.bed).replace('CCU-',''))}</b><strong>${esc(p.name||'（未命名）')}</strong><em>${h?`<span class="badge h">${h}</span>`:''}${x.length-h?`<span class="badge m">${x.length-h}</span>`:''}</em></button>`}).join('')||'<p class="note">尚無在床病人</p>';
  $('meta').innerHTML=`<span>${TODAY}</span><span>${need} 床需給建議</span><button class="btn sm pri" data-act="newP">＋ 新增病人</button>`;
 }
