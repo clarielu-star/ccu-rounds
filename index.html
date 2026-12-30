@@ -386,7 +386,7 @@ details.fold>summary{list-style:none;cursor:pointer}details.fold>summary::-webki
 .top .nav button[aria-current=true]{background:var(--tealbg);border-color:var(--teal)}
 aside .qh{margin-top:0;border-top:0;padding-top:2px}
 @media(max-width:900px){aside{display:none}.top .nav button{min-height:40px;padding:3px 10px 3px 4px}.top .nav button .ic{width:28px;height:28px}}
-.pt.wf{grid-column:1/-1}.pdx{margin:4px 0 0;padding-left:22px;font-size:15px;line-height:1.5}.pdx li{margin:2px 0}
+.pt.wf{grid-column:1/-1}.pt.wf .ptl{font-size:14px}.pt.wf .pts{font-size:15px}.pt.wf .fact{font-size:16px}.pdx{margin:4px 0 0;padding-left:24px;font-size:18px;line-height:1.55}.pdx li{margin:2px 0}
 .xlink{border:0;background:none;color:var(--teal);font:inherit;font-weight:700;cursor:pointer;padding:0 0 0 6px}
 /* 今日總覽：建議與待處理內容字體放大 */
 article.pr .al li{font-size:17px;line-height:1.55}article.pr .al .cat{font-size:13px}article.pr .gbed{font-size:16px}
@@ -407,8 +407,8 @@ const f0=(v,n=0)=>v==null||!isFinite(v)?'—':(+v).toFixed(n);
 const num=v=>{const x=parseFloat(v);return isFinite(x)?x:null};
 
 const BEDS=['CCU-01','CCU-02','CCU-03','CCU-05','CCU-06','CCU-07','CCU-08','CCU-09','CCU-10','CCU-11','CCU-12','CCU-13','CCU-15','CCU-16','CCU-17','CCU-18','CCU-19','CCU-20','CCU-21','CCU-22'];
-const DEV=['VA-ECMO','VV-ECMO','IABP','Pacemaker','ICD','TTM（溫控）','Endo','Tracheo（氣切）','CVC','A-line','Chest tube','Pig-tail','NG','ND','NJ','Foley'];
-const DEVRE=/ecmo|iabp|impella|lvad|pacemaker|pacing|\bicd\b|crt|ttm|ventilator|bipap|hfnc/i;const isDevice=t=>DEVRE.test(t);
+const DEV=['VA-ECMO','VV-ECMO','IABP','Pacemaker','TPM','PPM','ICD','TTM（溫控）','Endo','Tracheo（氣切）','CVC','A-line','Chest tube','Pig-tail','NG','ND','NJ','Foley'];
+const DEVRE=/ecmo|iabp|impella|lvad|pacemaker|pacing|\btpm\b|\bppm\b|\bicd\b|crt|ttm|ventilator|bipap|hfnc/i;const isDevice=t=>DEVRE.test(t);
 const DIALRE=/^(hd|sled|cvvh|cvvhd|cvvhdf|crrt|pd|capd|apd)\b/i;
 function devMig(p){if(!Array.isArray(p.dev))return;
  const on=p.dev.find(c=>c.on&&DIALRE.test(c.t));
