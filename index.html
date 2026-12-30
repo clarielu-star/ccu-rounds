@@ -386,6 +386,10 @@ details.fold>summary{list-style:none;cursor:pointer}details.fold>summary::-webki
 .top .nav button[aria-current=true]{background:var(--tealbg);border-color:var(--teal)}
 aside .qh{margin-top:0;border-top:0;padding-top:2px}
 @media(max-width:900px){aside{display:none}.top .nav button{min-height:40px;padding:3px 10px 3px 4px}.top .nav button .ic{width:28px;height:28px}}
+.pt.wf{grid-column:1/-1}.pdx{margin:4px 0 0;padding-left:22px;font-size:15px;line-height:1.5}.pdx li{margin:2px 0}
+.xlink{border:0;background:none;color:var(--teal);font:inherit;font-weight:700;cursor:pointer;padding:0 0 0 6px}
+/* 今日總覽：建議與待處理內容字體放大 */
+article.pr .al li{font-size:17px;line-height:1.55}article.pr .al .cat{font-size:13px}article.pr .gbed{font-size:16px}
 </style>
 <script>
 {
@@ -1038,6 +1042,7 @@ function pinfo(p,c){const T=(cls,l,v,sub,wide)=>`<div class="pt ${cls}${wide?' w
  ${labs.length?T('pt-n','不定期檢驗',labs.join(' · '),''):''}
  ${T('pt-p','管路 · 設備',dev.length?dev.map(x=>`<span class="dv${isDevice(x.t)?' dvc':''}">${esc(x.t)}${x.note?` <small>${esc(x.note)}</small>`:''}</span>`).join(''):'<span class="sub">無</span>','',true)}
  ${(()=>{const g=guOf(p),L=GUK.filter(([k])=>guOn(g[k]));return L.length?T('pt-hi','出血 · 感染',L.map(([k,l])=>`<span class="dv">${l} <b>${esc(g[k])}</b>${g.d[k]?` <small>${esc(md(g.d[k]))}</small>`:''}</span>`).join(''),''):''})()}
+ ${(()=>{const sb=sbarOf(p);if(!sb.adx.length&&!sb.hx.length)return '';return `<div class="pt pt-t wf"><div class="ptl">診斷（擷取自 SBAR${sb.date?' · '+esc(md(sb.date)):''}） <button class="xlink" data-act="tab" data-t="sbar">編輯 SBAR ›</button></div>${sb.adx.length?`<ol class="adx pdx">${sb.adx.map((a,i)=>`<li>${i===0?'<span class="pill t">主要</span> ':''}<b>${esc(a.text)}</b>${a.det.length?` <span class="sub">${esc(a.det.join('；'))}</span>`:''}</li>`).join('')}</ol>`:''}${sb.hx.length?`<div class="pts" style="margin-top:4px">過去病史：</div><div class="chips" style="margin-top:2px">${sb.hx.map(h=>`<span class="fact">${esc(h)}</span>`).join('')}</div>`:''}</div>`})()}
  ${p.dr||p.resident?T('pt-n','醫師',`${p.dr?'主治 '+esc(p.dr):''}${p.dr&&p.resident?' · ':''}${p.resident?esc(p.resident):''}`,''):''}
  </div>`}
 const V={
@@ -1046,21 +1051,18 @@ const V={
  ${todoCard(p)}
  <div class="card"><div class="ch"><h3>管路 · 設備</h3><span class="sub"><span class="lgd dvc"></span>設備　<span class="lgd tub"></span>管路　點一下切換，右側小格可填日期</span></div>${chipRow(p,'dev')}</div>
  ${guCard(p)}
- <div class="grid">
  <div class="card"><div class="ch"><h3>腎功能</h3></div>${dialBox(p,c)}
   <div class="big"><b class="${c.crcl!=null&&c.crcl<30?'r':''}">${f0(c.crcl)}</b><span>mL/min · CrCl（Cockcroft-Gault，取 IBW／BW 較低者）</span></div>
   <dl class="calc"><div><dt>SCR ${c.crDate?'('+md(c.crDate)+')':''}</dt><dd>${c.scr??'—'}</dd></div><div><dt>CrCl（IBW）</dt><dd>${f0(c.crI)}</dd></div><div><dt>CrCl（BW）</dt><dd>${f0(c.crT)}</dd></div><div><dt>IBW</dt><dd>${f0(c.ibw,1)} kg</dd></div><div><dt>BW／IBW</dt><dd>${c.ratio?f0(c.ratio*100)+'%':'—'}</dd></div><div><dt>eGFR（CKD-EPI）</dt><dd>${f0(c.egfr)}</dd></div><div><dt>BMI</dt><dd>${f0(c.bmi,1)}</dd></div></dl>
   <form class="qscr" data-bw><label for="qbw" class="sub">本週體重</label><input id="qbw" name="v" inputmode="decimal" placeholder="kg" value="${esc((p.flow.v.bw||{})[TODAY]||'')}"><button class="btn pri sm">更新</button><span class="sub">${(()=>{const L=last(p,'bw');return L?'上次 '+md(L.d)+'（'+days(L.d)+' 天前）':'尚無體重紀錄'})()}</span></form><form class="qscr" data-scr><label for="qs" class="sub">今日 SCR</label><input id="qs" name="v" inputmode="decimal" placeholder="mg/dL" value="${esc((p.flow.v.cr||{})[TODAY]||'')}"><button class="btn pri sm">更新</button></form>
   <p class="note">IBW：男 (Ht−80)×0.7、女 (Ht−70)×0.6；女性 CrCl ×0.85。${c.dial?'洗腎中 CrCl 僅供參考，劑量依透析模式。':''}</p></div>
+ <div class="card">${(()=>{const t=Object.keys(SLK).map(k=>{const L=last(p,k);return `<div><dt>${SLK[k]}</dt><dd><b style="font-size:1.25em">${L?esc(L.v):'—'}</b>${L&&L.d?` <span class="sub">${esc(md(L.d))}</span>`:''}</dd></div>`}).join('');return table('slab',p).replace('</div>',`</div><dl class="info" style="margin-bottom:10px">${t}</dl>`)})()}<p class="note">LDL、HbA1c、Uric acid 住院期間通常只測幾次，記在這裡即可；最新 LDL 會用於 statin 目標比對（ACS &lt;55、CAD &lt;70、DM &lt;100）。</p></div>
  <div class="card"><div class="ch"><h3>CHA₂DS₂-VASc</h3>${cs.af?'<span class="pill h">A-Fib</span>':'<span class="pill">未勾 A-Fib</span>'}</div>
   <div class="big"><b>${cs.s}</b><span>分 · 年中風率約 ${RATE[Math.min(cs.s,9)]}%（未校正）</span></div>
   <div class="sc" style="margin-top:12px">${cs.it.map(([l,pt,y])=>`<div><span class="${y?'y':'n'}">${y?'✓':'—'}</span><span>${esc(l)}</span><span>${y?'+'+pt:'0'}</span></div>`).join('')}</div>
   <p class="note">依交班 SBAR 的診斷／病史、年齡、性別與 LVEF ≤40% 自動判斷。CHA₂DS₂-VA（ESC 2024，不計性別）：${cs.va} 分。</p></div>
- </div>
- <div class="card">${(()=>{const t=Object.keys(SLK).map(k=>{const L=last(p,k);return `<div><dt>${SLK[k]}</dt><dd><b style="font-size:1.25em">${L?esc(L.v):'—'}</b>${L&&L.d?` <span class="sub">${esc(md(L.d))}</span>`:''}</dd></div>`}).join('');return table('slab',p).replace('</div>',`</div><dl class="info" style="margin-bottom:10px">${t}</dl>`)})()}<p class="note">LDL、HbA1c、Uric acid 住院期間通常只測幾次，記在這裡即可；最新 LDL 會用於 statin 目標比對（ACS &lt;55、CAD &lt;70、DM &lt;100）。</p></div>
- ${prevCard(p)}
- ${dxCard(p)}
  ${(()=>{const g=gdmt(p);if(!g)return '';const n=g.it.length;return `<div class="card"><div class="ch"><h3>${g.type==='HFrEF'?'HFrEF 四本柱':'HFpEF 實證用藥'}</h3><span class="pill ${g.miss.length?'m':'t'}">${n-g.miss.length}/${n}</span></div><div class="sc">${g.it.map(([l,m,b,el,gl])=>`<div><span class="${m.length?'y':'n'}">${m.length?'✓':'✕'}</span><span>${esc(l)}${m.length?' · '+esc(m.map(x=>x.name+' '+x.dose+' '+x.freq).join('、')):''}${gl.length?` <span class="pill">非院內品項：${esc(gl.map(x=>x.name).join('、'))}</span>`:''}${b.length?` <span class="pill m">非實證：${esc(b.map(x=>x.name).join('、'))}</span>`:''}<br><small class="sub">院內實證品項：${esc(el)}</small></span><span></span></div>`).join('')}</div><p class="note">${g.type==='HFrEF'?'依 2026 ESC：LVEF <50% 為 HFrEF（無 LVEF 時看 SBAR 診斷）；LVEF 40–49% 時 finerenone 亦列為實證。':'依 2026 ESC：LVEF ≥50% 為 HFpEF（無 LVEF 時看 SBAR 診斷）；實證用藥為 MRA（含 finerenone）與 SGLT2i。'}複方先比對商品名、再比對學名；指引實證但非院內品項（如 candesartan、enalapril、lisinopril、metoprolol succinate）會提示更換，HomeMed 也會比對。</p></div>`})()}
+ ${prevCard(p)}
 `},
  flow:p=>{const ds=p.flow.dates.slice().sort();return `<div class="card"><div class="ch"><h3>每日紀錄</h3><div class="pact"><input type="text" id="nd" list="dlD" value="${md(TODAY)}" placeholder="12/22" size="9" aria-label="日期" style="min-height:36px;border:1.5px solid var(--line);border-radius:8px;padding:0 8px;background:var(--bg)"><button class="btn sm pri" data-act="addDate">＋ 新增日期</button><button class="btn sm" data-act="flowAdd">＋ 新增欄位</button></div></div>
   ${ds.length?`<div class="scroll"><table class="flow"><thead><tr><th>項目</th>${ds.map(d=>`<th>${md(d)} <button data-act="delDate" data-d="${d}" aria-label="刪除 ${d}">×</button></th>`).join('')}</tr></thead><tbody>${flowRows().map(([k,l,,,cu])=>`<tr><td>${esc(l)}${cu?` <button class="xb" style="min-width:28px;min-height:28px;font-size:14px" data-act="flowDel" data-k="${esc(k)}" aria-label="刪除欄位 ${esc(l)}">×</button>`:''}</td>${ds.map(d=>{const v=(p.flow.v[k]||{})[d]??'';return `<td><input data-fk="${k}" data-d="${d}" value="${esc(v)}" class="${({hi:'ab',lo:'ab lo'})[abn(k,v)]||''}" aria-label="${l} ${d}"></td>`}).join('')}</tr>`).join('')}</tbody></table></div>`:'<p class="sub">尚無每日紀錄，先新增日期。</p>'}<p class="note">輸入數值後按 Enter 跳到同一天的下一項，Shift＋Enter 回上一項。<br><span style="color:var(--hi);font-weight:700">紅色＝偏高</span>、<span style="color:var(--inf);font-weight:700">藍色＝偏低</span>（正常範圍依原 Excel；CRP &gt;1 mg/dL 視為偏高；體溫 ≥38 ℃ 標示偏高）。</p>
