@@ -407,13 +407,13 @@ const f0=(v,n=0)=>v==null||!isFinite(v)?'—':(+v).toFixed(n);
 const num=v=>{const x=parseFloat(v);return isFinite(x)?x:null};
 
 const BEDS=['CCU-01','CCU-02','CCU-03','CCU-05','CCU-06','CCU-07','CCU-08','CCU-09','CCU-10','CCU-11','CCU-12','CCU-13','CCU-15','CCU-16','CCU-17','CCU-18','CCU-19','CCU-20','CCU-21','CCU-22'];
-const DEV=['VA-ECMO','VV-ECMO','IABP','Pacemaker','TPM','PPM','ICD','TTM（溫控）','Endo','Tracheo（氣切）','CVC','A-line','Chest tube','Pig-tail','NG','ND','NJ','Foley'];
+const DEV=['VA-ECMO','VV-ECMO','IABP','TPM','PPM','ICD','TTM（溫控）','Endo','Tracheo（氣切）','CVC','A-line','Chest tube','Pig-tail','NG','ND','NJ','Foley'];
 const DEVRE=/ecmo|iabp|impella|lvad|pacemaker|pacing|\btpm\b|\bppm\b|\bicd\b|crt|ttm|ventilator|bipap|hfnc/i;const isDevice=t=>DEVRE.test(t);
 const DIALRE=/^(hd|sled|cvvh|cvvhd|cvvhdf|crrt|pd|capd|apd)\b/i;
 function devMig(p){if(!Array.isArray(p.dev))return;
  const on=p.dev.find(c=>c.on&&DIALRE.test(c.t));
  if(on&&!(p.dialysis&&p.dialysis.mode)){const t=on.t,mode=/cvvh|crrt/i.test(t)?'CVVH':/sled/i.test(t)?'SLED':/^hd/i.test(t)?'HD':'PD';const m=(t+' '+(on.note||'')).match(/\b(\d{3,4})\b/);p.dialysis=Object.assign({},p.dialysis||{},{mode,sched:m&&mode!=='CVVH'&&mode!=='PD'?'W'+m[1]:((p.dialysis||{}).sched||'')})}
- p.dev=p.dev.filter(c=>!DIALRE.test(c.t));
+ p.dev=p.dev.filter(c=>!DIALRE.test(c.t)&&!(/^pacemaker$/i.test(c.t)&&!c.on));
  p.dev.forEach(c=>{if(/^tracheo$/i.test(c.t))c.t='Tracheo（氣切）';if(/^ttm$/i.test(c.t))c.t='TTM（溫控）'});
  /* 自訂項目若是「內建名稱＋日期」（如 Endo 12/15），併回內建項目 */
  DEV.forEach(t=>{if(!p.dev.some(x=>x.t===t))p.dev.push({t,on:false,note:''})});
