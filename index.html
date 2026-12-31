@@ -420,8 +420,14 @@ function devMig(p){if(!Array.isArray(p.dev))return;
  p.dev=p.dev.filter(c=>{if(DEV.includes(c.t))return true;const k=DEV.find(t=>{const b=t.replace(/（.*）/,'');return new RegExp('^'+b.replace(/[.*+?^${}()|[\]\\-]/g,'\\$&')+'\\s+\\S','i').test(c.t)});if(!k)return true;const rest=c.t.replace(/^\S+\s+/,'').trim();let base=p.dev.find(x=>x.t===k);if(!base){base={t:k,on:false,note:''};p.dev.push(base)}if(c.on||!base.on){base.on=base.on||c.on;base.note=[base.note,rest,c.note].filter(Boolean).join(' ').trim()}return false});
  const by=new Map(p.dev.map(c=>[c.t,c]));const base=DEV.map(t=>by.get(t)||{t,on:false,note:''});const extra=p.dev.filter(c=>!DEV.includes(c.t));p.dev=[...base,...extra]};
 const DX=['NSTEMI','STEMI','HFrEF','HFpEF','A-Fib','CAD','HTN','高血脂','DM','Stroke/TIA','CKD','ESRD','Cardiogenic shock','OHCA / IHCA','AVB','SSS, TPM','GERD','血便','UTI','血尿','COPD','Asthma','PAOD','BPH','抽菸/酗酒','Dementia'];
-const FLOW=[['uo','U/O'],['io','I/O'],['stool','Stool'],['cr','SCR',null,1.3],['hb','Hb',11.1,17],['plt','PLT',130,400],['crp','CRP',null,1],['inr','INR',0.9,1.2],['ca','Ca',8.6,10.3],['p','P',2.7,4.5],['na','Na',135,147],['k','K',3.5,4.9],['mg','Mg',1.6,2.6],['bs','BS 血糖',70,180],['alt','ALT',null,40],['ast','AST',null,40],['t','T',36.5,37.95],['hr','HR',50,110],['bp','BP'],['bw','BW 體重（每週）']];
+const FLOW=[['uo','U/O'],['io','I/O'],['stool','Stool'],['cr','SCR',null,1.3],['hb','Hb',11.1,17],['plt','PLT',130,400],['inr','INR',0.9,1.2],['ca','Ca',8.6,10.3],['p','P',2.7,4.5],['na','Na',135,147],['k','K',3.5,4.9],['mg','Mg',1.6,2.6],['bs','BS 血糖',70,180],['alt','ALT',null,40],['ast','AST',null,40],['dbil','D-bil',null,0.4],['tbil','T-bil',0.2,1.3],['t','T',36.5,37.95],['hr','HR',50,110],['bp','BP'],['bw','BW 體重（每週）']];
 const FL=Object.fromEntries(FLOW.map(r=>[r[0],r]));
+/* CRP 改用下方自訂欄位：舊的內建 crp 資料（含匯入的 CRP）自動搬到自訂 CRP 欄 */
+function flowMig(){if(typeof db==='undefined'||!db||!db.patients)return;const has=db.patients.some(p=>p.flow&&p.flow.v&&p.flow.v.crp&&Object.keys(p.flow.v.crp).length);
+ db.opts=db.opts||{};db.opts.flowx=db.opts.flowx||[];let x=db.opts.flowx.find(y=>/^\s*crp\b/i.test(y.l||''));
+ if(!x){if(!has){db.patients.forEach(p=>{if(p.flow&&p.flow.v)delete p.flow.v.crp});return}x={k:'xcrp',l:'CRP',lo:'',hi:'1'};db.opts.flowx.unshift(x)}
+ if(x.hi===''||x.hi==null)x.hi='1';
+ db.patients.forEach(p=>{const v=p.flow&&p.flow.v;if(!v||!v.crp)return;v[x.k]=v[x.k]||{};for(const d in v.crp)if(v[x.k][d]==null||v[x.k][d]==='')v[x.k][d]=v.crp[d];delete v.crp})}
 const flowRows=()=>[...FLOW,...(((typeof db!=='undefined'&&db&&db.opts&&db.opts.flowx)||[]).map(x=>[x.k,x.l,x.lo===''||x.lo==null?null:+x.lo,x.hi===''||x.hi==null?null:+x.hi,true]))];
 const flr=k=>FL[k]||flowRows().find(r=>r[0]===k);
 const abn=(k,v)=>{const r=flr(k),x=num(v);if(!r||x==null)return '';return r[2]!=null&&x<r[2]?'lo':r[3]!=null&&x>r[3]?'hi':''};
@@ -519,7 +525,7 @@ function stamp(){const now=new Date().toISOString();let ch=false;const ids=new S
  const o=JSON.stringify(db.opts||{});if(o!==snapO){snapO=o;ch=true}
  if(ch){const d=new Date(),z=n=>String(n).padStart(2,'0');db.savedAt=`${d.getFullYear()}-${z(d.getMonth()+1)}-${z(d.getDate())} ${z(d.getHours())}:${z(d.getMinutes())}`;db.savedBy=DEVN}}
 snapAll();
-const save=()=>{try{(db.patients||[]).forEach(p=>{try{autoPlan(p)}catch(e){}});stamp();localStorage.setItem(KEY,JSON.stringify(db));localStorage.setItem(KEY+'-ui',JSON.stringify(ui))}catch(e){toast('瀏覽器無法儲存，請用「備份」保留資料',false)}};
+const save=()=>{try{flowMig();(db.patients||[]).forEach(p=>{try{autoPlan(p)}catch(e){}});stamp();localStorage.setItem(KEY,JSON.stringify(db));localStorage.setItem(KEY+'-ui',JSON.stringify(ui))}catch(e){toast('瀏覽器無法儲存，請用「備份」保留資料',false)}};
 const undo=[];
 function mut(msg,fn,keep){undo.push(JSON.stringify(db));if(undo.length>40)undo.shift();fn();save();if(!keep)render();else renderSide();if(msg)toast(msg,true)}
 let tt;function toast(m,u){$('tmsg').textContent=m;$('tundo').hidden=!u;$('toast').hidden=false;clearTimeout(tt);tt=setTimeout(()=>$('toast').hidden=true,5000)}
@@ -1151,7 +1157,7 @@ function parseSheet(ws){
  p.echo={date:D('C7'),ef:V('E7')===''?'':String(V('E7')),text:T('F7')};
  p.cag={date:D('C8'),text:T('E8'),lm:T('K8'),lad:T('M8'),lcx:T('O8'),rca:T('Q8')};
  const cols='BCDEFGHIJKLMNOPQRSTUVWXYZ'.split('');const dates=[];const map={};
- const LBL={'u/o':'uo','i/o':'io','stool':'stool','hb':'hb','plt':'plt','crp':'crp','inr':'inr','ca':'ca','p':'p','na':'na','k':'k','mg':'mg','t':'t','hr':'hr','bp':'bp','scr':'cr','cr':'cr','bs':'bs','glucose':'bs','血糖':'bs','bw':'bw','ldl':'ldl','alt':'alt','gpt':'alt','ast':'ast','got':'ast'};
+ const LBL={'u/o':'uo','i/o':'io','stool':'stool','hb':'hb','plt':'plt','crp':'crp','inr':'inr','ca':'ca','p':'p','na':'na','k':'k','mg':'mg','t':'t','hr':'hr','bp':'bp','scr':'cr','cr':'cr','bs':'bs','glucose':'bs','血糖':'bs','bw':'bw','ldl':'ldl','alt':'alt','gpt':'alt','ast':'ast','got':'ast','d-bil':'dbil','dbil':'dbil','d.bil':'dbil','t-bil':'tbil','tbil':'tbil','t.bil':'tbil'};
  cols.forEach(col=>{const d=D(col+'9');if(d){dates.push(d);map[col]=d}});
  for(let r=10;r<=30;r++){const k=LBL[T('A'+r).toLowerCase()];if(!k)continue;p.flow.v[k]=p.flow.v[k]||{};for(const col in map){const v=T(col+r);if(v)p.flow.v[k][map[col]]=v}}
  p.flow.dates=[...new Set(dates)];
@@ -1211,7 +1217,7 @@ function nFreq(t){t=String(t||'').toUpperCase().replace(/[^A-Z0-9\-]/g,'');t=t.r
  if(/^Q[IL1]{2}D$/.test(t))return 'QID';let m=t.match(/^Q[IL1|]+(\d+H.*)$/);if(m)return 'Q'+(m[1].length<=2?'1'+m[1]:m[1]);return t}
 const isFreq=t=>/^(Q\d+H(-\d+)?|Q[IL1]+\d*H(-\d+)?|QD\w*|QID\w*|Q[IL1]{2}D\w*|BID\w*|TID\w*|HS|QHS|QN|QOD|QW\w*|TIW|BIW|STAT|ST|PRN|ASORDER|Q\d+D|QD0?\d)$/i.test(t.replace(/[^A-Za-z0-9\-]/g,''));
 function ymdOf(mmdd,ref){const m=String(mmdd).match(/(\d{1,2})\D?(\d{2})/);if(!m)return '';const mo=+m[1],d=+m[2];if(mo<1||mo>12||d<1||d>31)return '';const t=pd(TODAY);let y=t.getFullYear();if(mo>t.getMonth()+2)y--;let s=`${y}-${pad(mo)}-${pad(d)}`;if(ref&&s<ref)s=`${y+1}-${pad(mo)}-${pad(d)}`;return s}
-const LABMAP=[['cr',/creatinine|\bcrea\b|\bscr\b/i,[.1,20]],['alt',/sgpt|\balt\b|gpt/i,[1,9999]],['ast',/sgot|\bast\b|got/i,[1,9999]],['na',/sodium\s*\(?na|\bna\b/i,[100,190]],['k',/potassium|\(k\)|\bk\b/i,[1.5,9.5]],['mg',/magnesium|\bmg\b/i,[.5,6]],['ca',/calcium|\bca\b/i,[4,16]],['p',/phosph|\bp\b/i,[.5,15]],['hb',/hemoglobin|\bhgb\b|\bhb\b/i,[3,22]],['plt',/platelet|\bplt\b/i,[1,1500]],['inr',/\binr\b/i,[.5,15]],['ldl',/\bldl/i,[10,400]],['crp',/\bcrp\b/i,[0,60]],['a1c',/hba1c|\ba1c/i,[3,20]],['ua',/uric/i,[.5,20]],['bs',/glucose|血糖|\bbs\b/i,[20,900]]];
+const LABMAP=[['cr',/creatinine|\bcrea\b|\bscr\b/i,[.1,20]],['alt',/sgpt|\balt\b|gpt/i,[1,9999]],['ast',/sgot|\bast\b|got/i,[1,9999]],['na',/sodium\s*\(?na|\bna\b/i,[100,190]],['k',/potassium|\(k\)|\bk\b/i,[1.5,9.5]],['mg',/magnesium|\bmg\b/i,[.5,6]],['ca',/calcium|\bca\b/i,[4,16]],['p',/phosph|\bp\b/i,[.5,15]],['hb',/hemoglobin|\bhgb\b|\bhb\b/i,[3,22]],['plt',/platelet|\bplt\b/i,[1,1500]],['inr',/\binr\b/i,[.5,15]],['ldl',/\bldl/i,[10,400]],['crp',/\bcrp\b/i,[0,60]],['dbil',/d[-.\s]?bil|direct\s*bili/i,[0,40]],['tbil',/t[-.\s]?bil|total\s*bili/i,[0,60]],['a1c',/hba1c|\ba1c/i,[3,20]],['ua',/uric/i,[.5,20]],['bs',/glucose|血糖|\bbs\b/i,[20,900]]];
 function fixVal(raw,[lo,hi]){let s=String(raw).replace(/[^\d.]/g,'');let v=parseFloat(s);if(!isFinite(v))return null;if((v<lo||v>hi)&&!s.includes('.')&&s.length>1){for(let i=1;i<s.length;i++){const w=parseFloat(s.slice(0,i)+'.'+s.slice(i));if(w>=lo&&w<=hi)return w}}return v>=lo&&v<=hi?v:null}
 const HUNIT=/^(drop|drops|gtt|vial|amp|bot|tab|tabs|cap|caps|puff|puffs|iu|u|unit|units|ml|mg|g|mcg|pack|包|粒|顆|錠|支|瓶|片|#)$/i;
 function parseHome(txt){const meds=[];
@@ -1254,7 +1260,7 @@ async function byClaude(s,blob){
   const dt=x=>{const m=String(x||'').match(/(20\d\d)\D(\d{1,2})\D(\d{1,2})/);return m?`${m[1]}-${pad(+m[2])}-${pad(+m[3])}`:''};
   return {meds:(j.meds||[]).filter(m=>m&&m.name).map(m=>({name:String(m.name),dose:String(m.dose||''),route:String(m.route||'').toUpperCase(),freq:String(m.freq||'').toUpperCase(),start:dt(m.start),end:dt(m.end),days:String(m.days||'').replace(/\D/g,''),note:''})),labs:[]}}
  const prompt=`這是醫院醫令系統的用藥清單截圖（可能附有檢驗值小視窗）。請讀出每一列藥品，只輸出 JSON，不要其他文字：
-{"meds":[{"name":"藥品名稱含規格，如 Cefazolin 1000 mg/Vial","dose":"使用劑量含單位，如 1000 mg","route":"途徑，如 IVD、PO、SC、OU、INHL","freq":"頻率原文，如 Q12H、BIDPC","start":"開始日期 MM/DD","end":"截止日期 MM/DD","abx":true或false（抗生素／抗黴菌／抗病毒，或「!」欄有「抗」標記）,"cls":"從這些分類擇一：${CLS.join('、')}"}],"labs":[{"item":"cr|alt|ast|na|k|mg|ca|p|hb|plt|crp|inr|ldl|a1c|ua 之一（a1c＝HbA1c，ua＝uric acid）","value":數字,"date":"MM/DD"}]}
+{"meds":[{"name":"藥品名稱含規格，如 Cefazolin 1000 mg/Vial","dose":"使用劑量含單位，如 1000 mg","route":"途徑，如 IVD、PO、SC、OU、INHL","freq":"頻率原文，如 Q12H、BIDPC","start":"開始日期 MM/DD","end":"截止日期 MM/DD","abx":true或false（抗生素／抗黴菌／抗病毒，或「!」欄有「抗」標記）,"cls":"從這些分類擇一：${CLS.join('、')}"}],"labs":[{"item":"cr|alt|ast|dbil|tbil|na|k|mg|ca|p|hb|plt|crp|inr|ldl|a1c|ua 之一（a1c＝HbA1c，ua＝uric acid，dbil＝direct bilirubin，tbil＝total bilirubin）","value":數字,"date":"MM/DD"}]}
 看不清楚的欄位留空字串，不要猜。檢驗值只收上述項目。`;
  const r=await s(prompt,{images:[blob],modelTier:'default'});const t=r.text||'';const j=JSON.parse(t.slice(t.indexOf('{'),t.lastIndexOf('}')+1));
  const meds=(j.meds||[]).filter(m=>m&&m.name).map(m=>{const start=ymdOf(m.start);const it={name:String(m.name),dose:String(m.dose||''),route:String(m.route||'').toUpperCase(),freq:String(m.freq||'').toUpperCase(),start,end:ymdOf(m.end,start),abx:!!m.abx,cls:CLS.includes(m.cls)?m.cls:''};if(it.abx)it.cls='抗感染';if(!it.cls)it.cls=clsOf(it);return it});
@@ -1539,7 +1545,7 @@ h?.snapshot(()=>({ui}));
  addEventListener('scroll',e=>{if(cur&&!pk.hidden&&!pk.contains(e.target))hide()},true);addEventListener('resize',()=>{if(cur)hide()});
 })();
 
-const start=d=>{if(d&&d.ui)Object.assign(ui,d.ui);$('q').value=ui.q||'';render()};
+const start=d=>{if(d&&d.ui)Object.assign(ui,d.ui);try{flowMig()}catch(e){}$('q').value=ui.q||'';render()};
 h?.ready?h.ready(start):start(h?.data??{});
 try{if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost')&&!/claude\.ai|claudeusercontent|anthropic/.test(location.hostname))navigator.serviceWorker.register('sw.js').catch(()=>{});if(navigator.storage&&navigator.storage.persist)navigator.storage.persist().catch(()=>{})}catch(e){}
 }
